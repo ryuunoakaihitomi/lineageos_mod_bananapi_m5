@@ -1,0 +1,13 @@
+--- a/kernel/platform/kernel-5.15/vendor/amlogic/common_drivers/arch/arm64/boot/dts/amlogic/sm1_s905x3_bananapim5.dts
++++ b/kernel/platform/kernel-5.15/vendor/amlogic/common_drivers/arch/arm64/boot/dts/amlogic/sm1_s905x3_bananapim5.dts
+@@ -1917,9 +1917,8 @@
+ 	 pinctrl-names = "default", "clk-gate";
+ 	 bus-width = <4>;
+ 	 cap-sd-highspeed;
+-	 sd-uhs-sdr104;
+ 	 non-removable;
+-	 max-frequency = <200000000>;
++	 max-frequency = <50000000>;
+ 	 disable-wp;
+ 	 cap-sdio-irq;
+ 	 keep-power-in-suspend;

@@ -1,0 +1,161 @@
+--- a/bootable/recovery/recovery_utils/roots.cpp
++++ b/bootable/recovery/recovery_utils/roots.cpp
+@@ -481,11 +481,27 @@
+ 
+ static bool logical_partitions_auto_mapped = false;
+ 
++// The TF layout has no /dev/block/by-name symlinks; the super partition is the
++// raw /dev/block/mmcblk1p3 partition named by androidboot.super_partition.
++// Use the by-name path when it exists (standard devices), otherwise fall back
++// to the raw block device, matching fs_mgr's first-stage/overlayfs patches.
++static std::string GetSuperDevicePath() {
++  const std::string super_name = fs_mgr_get_super_partition_name();
++  if (super_name.rfind("/dev/", 0) == 0) {
++    return super_name;
++  }
++  const std::string by_name = "/dev/block/by-name/" + super_name;
++  if (access(by_name.c_str(), F_OK) == 0) {
++    return by_name;
++  }
++  return "/dev/block/" + super_name;
++}
++
+ void map_logical_partitions() {
+   if (android::base::GetBoolProperty("ro.boot.dynamic_partitions", false) &&
+       !logical_partitions_mapped()) {
+-    std::string super_name = fs_mgr_get_super_partition_name();
+-    if (!android::fs_mgr::CreateLogicalPartitions("/dev/block/by-name/" + super_name)) {
++    const std::string super_device = GetSuperDevicePath();
++    if (!android::fs_mgr::CreateLogicalPartitions(super_device)) {
+       LOG(ERROR) << "Failed to map logical partitions";
+     } else {
+       logical_partitions_auto_mapped = true;
+--- a/system/core/init/first_stage_mount.cpp
++++ b/system/core/init/first_stage_mount.cpp
+@@ -141,8 +141,12 @@
+ 
+     if (IsDmLinearEnabled()) {
+         auto super_symlink = "/dev/block/by-name/"s + super_partition_name_;
+-        if (!android::base::Realpath(super_symlink, &super_path_)) {
+-            PLOG(ERROR) << "realpath failed: " << super_symlink;
++        auto super_raw = super_partition_name_.rfind("/dev/", 0) == 0
++                             ? super_partition_name_
++                             : "/dev/block/" + super_partition_name_;
++        if (!android::base::Realpath(super_symlink, &super_path_) &&
++            !android::base::Realpath(super_raw, &super_path_)) {
++            PLOG(ERROR) << "realpath failed: " << super_symlink << " / " << super_raw;
+             return false;
+         }
+     }
+--- a/system/core/init/first_stage_mount_android.cpp
++++ b/system/core/init/first_stage_mount_android.cpp
+@@ -129,6 +129,13 @@
+         const android::fs_mgr::LpMetadata& metadata) {
+     std::set<std::string> devices;
+ 
++    // A standard super partition has exactly one backing block device. It was
++    // already initialized by InitDevices() under super_partition_name_; the LP
++    // metadata name ("super") does not match a raw TF partition name.
++    if (metadata.block_devices.size() == 1) {
++        return true;
++    }
++
+     auto partition_names = android::fs_mgr::GetBlockDevicePartitionNames(metadata);
+     for (const auto& partition_name : partition_names) {
+         // The super partition was found in the earlier pass.
+--- a/system/fs/fs_mgr/fs_mgr_dm_linear.cpp
++++ b/system/fs/fs_mgr/fs_mgr_dm_linear.cpp
+@@ -141,7 +141,7 @@
+     auto metadata = ReadMetadata(block_device.c_str(), slot);
+     if (!metadata) {
+         LOG(ERROR) << "Could not read partition table.";
+-        return true;
++        return false;
+     }
+     return CreateLogicalPartitions(*metadata.get(), block_device);
+ }
+--- a/system/fs/fs_mgr/fs_mgr_overlayfs_control.cpp
++++ b/system/fs/fs_mgr/fs_mgr_overlayfs_control.cpp
+@@ -60,7 +60,13 @@
+ 
+ constexpr char kDataScratchSizeMbProp[] = "fs_mgr.overlayfs.data_scratch_size_mb";
+ 
+-constexpr char kPhysicalDevice[] = "/dev/block/by-name/";
++std::string GetSuperDevicePath() {
++    const auto name = fs_mgr_get_super_partition_name();
++    if (name.rfind("/dev/", 0) == 0) return name;
++    const auto by_name = "/dev/block/by-name/" + name;
++    if (access(by_name.c_str(), F_OK) == 0) return by_name;
++    return "/dev/block/" + name;
++}
+ constexpr char kScratchImageMetadata[] = "/metadata/gsi/remount/lp_metadata";
+ 
+ constexpr char kMkF2fs[] = "/system/bin/make_f2fs";
+@@ -221,7 +227,7 @@
+ 
+ bool GetOverlaysActiveFlag() {
+     auto slot_number = fs_mgr_overlayfs_slot_number();
+-    const auto super_device = kPhysicalDevice + fs_mgr_get_super_partition_name();
++    const auto super_device = GetSuperDevicePath();
+ 
+     auto metadata = ReadMetadata(super_device, slot_number);
+     if (!metadata) {
+@@ -233,7 +239,7 @@
+ bool SetOverlaysActiveFlag(bool flag) {
+     // Mark overlays as active in the partition table, to detect re-flash.
+     auto slot_number = fs_mgr_overlayfs_slot_number();
+-    const auto super_device = kPhysicalDevice + fs_mgr_get_super_partition_name();
++    const auto super_device = GetSuperDevicePath();
+     auto builder = MetadataBuilder::New(super_device, slot_number);
+     if (!builder) {
+         LERROR << "open " << super_device << " metadata";
+@@ -280,7 +286,7 @@
+     }
+ 
+     auto slot_number = fs_mgr_overlayfs_slot_number();
+-    const auto super_device = kPhysicalDevice + fs_mgr_get_super_partition_name();
++    const auto super_device = GetSuperDevicePath();
+     if (access(super_device.c_str(), R_OK | W_OK)) {
+         return OverlayfsTeardownResult::Ok;
+     }
+@@ -435,7 +441,7 @@
+ 
+     auto partition_create = !*partition_exists;
+     auto slot_number = fs_mgr_overlayfs_slot_number();
+-    const auto super_device = kPhysicalDevice + fs_mgr_get_super_partition_name();
++    const auto super_device = GetSuperDevicePath();
+     auto builder = MetadataBuilder::New(super_device, slot_number);
+     if (!builder) {
+         LERROR << "open " << super_device << " metadata";
+@@ -576,7 +582,7 @@
+ 
+ static bool CanUseSuperPartition(const Fstab& fstab) {
+     auto slot_number = fs_mgr_overlayfs_slot_number();
+-    const auto super_device = kPhysicalDevice + fs_mgr_get_super_partition_name();
++    const auto super_device = GetSuperDevicePath();
+     if (access(super_device.c_str(), R_OK | W_OK) || !fs_mgr_overlayfs_has_logical(fstab)) {
+         return false;
+     }
+@@ -777,7 +783,7 @@
+     }
+ 
+     // Avoid uart spam by first checking for a scratch partition.
+-    const auto super_device = kPhysicalDevice + fs_mgr_get_super_partition_name();
++    const auto super_device = GetSuperDevicePath();
+     auto metadata = ReadCurrentMetadata(super_device);
+     if (!metadata) {
+         return {};
+--- a/system/fs/fs_mgr/fs_mgr_roots.cpp
++++ b/system/fs/fs_mgr/fs_mgr_roots.cpp
+@@ -99,7 +99,10 @@
+             return false;
+         }
+         std::string super_name = fs_mgr_get_super_partition_name();
+-        if (!android::fs_mgr::CreateLogicalPartitions("/dev/block/by-name/" + super_name)) {
++        std::string super_path = super_name.rfind("/dev/", 0) == 0
++                                     ? super_name
++                                     : "/dev/block/" + super_name;
++        if (!android::fs_mgr::CreateLogicalPartitions(super_path)) {
+             LERROR << "Failed to create logical partitions";
+             return false;
+         }

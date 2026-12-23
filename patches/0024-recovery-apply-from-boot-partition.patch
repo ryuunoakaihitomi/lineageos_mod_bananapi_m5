@@ -1,0 +1,81 @@
+--- a/bootable/recovery/install/fuse_install.cpp
++++ b/bootable/recovery/install/fuse_install.cpp
+@@ -17,6 +17,7 @@
+ #include "install/fuse_install.h"
+ 
+ #include <dirent.h>
++#include <errno.h>
+ #include <signal.h>
+ #include <sys/mount.h>
+ #include <sys/stat.h>
+@@ -231,3 +232,40 @@
+   VolumeManager::Instance()->volumeUnmount(vi.mId);
+   return result;
+ }
++
++// The TF boot partition (p1) is a FAT32 volume that is not in the recovery
++// fstab, so it is not listed by VolumeManager. Mount it privately, let the
++// user browse for a package, and install it through the same FUSE path as
++// storage packages. Recovery's vfat SELinux rules grant read/write access.
++InstallResult ApplyFromBootPartition(Device* device) {
++  constexpr const char* kBootDevice = "/dev/block/mmcblk1p1";
++  constexpr const char* kMountPoint = "/tmp/boot";
++  auto ui = device->GetUI();
++
++  if (mkdir(kMountPoint, 0755) != 0 && errno != EEXIST) {
++    PLOG(ERROR) << "Failed to create " << kMountPoint;
++    return INSTALL_ERROR;
++  }
++  if (mount(kBootDevice, kMountPoint, "vfat", 0, nullptr) != 0) {
++    PLOG(ERROR) << "Failed to mount " << kBootDevice;
++    return INSTALL_ERROR;
++  }
++
++  std::string path = BrowseDirectory(kMountPoint, device, ui);
++  InstallResult result = INSTALL_NONE;
++  if (path == "@") {
++    path.clear();
++  }
++  if (!path.empty()) {
++    if (android::base::EndsWithIgnoreCase(path, ".map")) {
++      path = "@" + path;
++    }
++    ui->Print("\n-- Install %s ...\n", path.c_str());
++    result = InstallWithFuseFromPath(path, device);
++  }
++
++  if (umount2(kMountPoint, 0) != 0) {
++    PLOG(WARNING) << "Failed to unmount " << kMountPoint;
++  }
++  return result;
++}
+--- a/bootable/recovery/install/include/install/fuse_install.h
++++ b/bootable/recovery/install/include/install/fuse_install.h
+@@ -34,3 +34,5 @@
+ InstallResult InstallWithFuseFromPath(std::string_view path, Device* device);
+ 
+ InstallResult ApplyFromStorage(Device* device, VolumeInfo& vi);
++
++InstallResult ApplyFromBootPartition(Device* device);
+--- a/bootable/recovery/recovery.cpp
++++ b/bootable/recovery/recovery.cpp
+@@ -262,6 +262,10 @@
+       items.push_back("Choose from virtiofs");
+     }
+ 
++    const int item_boot = static_cast<int>(non_storage_items);
++    items.push_back("Choose from boot partition");
++    non_storage_items++;
++
+     VolumeManager::Instance()->getVolumeInfo(volumes);
+     for (auto vol = volumes.begin(); vol != volumes.end(); /* empty */) {
+       if (!vol->mMountable) {
+@@ -290,6 +294,8 @@
+       status = ApplyFromAdb(device, false /* rescue_mode */, reboot_action);
+     } else if (chosen == item_virtiofs && InitializeVirtiofs()) {
+       status = ApplyFromVirtiofs(device);
++    } else if (chosen == item_boot) {
++      status = ApplyFromBootPartition(device);
+     } else {
+       status = ApplyFromStorage(device, volumes[chosen - non_storage_items]);
+     }

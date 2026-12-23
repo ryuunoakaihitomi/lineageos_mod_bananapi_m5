@@ -1,0 +1,193 @@
+--- a/frameworks/base/cmds/bootanimation/BootAnimation.cpp
++++ b/frameworks/base/cmds/bootanimation/BootAnimation.cpp
+@@ -454,27 +454,43 @@
+     return limited;
+ }
+ 
+-// Returns the size BootAnimation should render at. SurfaceFlinger's active
+-// DisplayMode is the panel's physical resolution, but WindowManager may have
+-// imposed a smaller layer-stack-space rect via setDisplayProjection (e.g. the
+-// SystemUI resolution override on an 8K TV). Layers larger than the
+-// layer-stack-space rect are clipped by SurfaceFlinger, so render at whichever
+-// is in effect right now, constrained to the surface size limits.
+-ui::Size BootAnimation::getEffectiveResolution(const sp<IBinder>& displayToken,
+-                                               const ui::Size& physicalResolution) const {
++// Returns the layer-stack-space resolution the display is currently using.
++// SurfaceFlinger's active DisplayMode is the panel's physical resolution, but
++// WindowManager may impose a different layer-stack-space rect via
++// setDisplayProjection (e.g. the SystemUI resolution override on an 8K TV).
++// Before WindowManager configures the display, SurfaceFlinger may also cap the
++// layer stack to the framebuffer size. Query the effective layer stack space
++// so the boot animation layer can be mapped across all of it.
++ui::Size BootAnimation::getLayerStackResolution(const sp<IBinder>& displayToken,
++                                                const ui::Size& physicalResolution) const {
+     ui::DisplayState state;
+-    ui::Size result;
+     if (SurfaceComposerClient::getDisplayState(displayToken, &state) != NO_ERROR) {
+-        result = physicalResolution;
+-    } else if (state.layerStackSpaceRect.width <= 0 || state.layerStackSpaceRect.height <= 0) {
+-        result = physicalResolution;
+-    } else {
+-        result = state.layerStackSpaceRect;
+-    }
+-
+-    result = limitSurfaceSize(result.width, result.height);
+-
+-    return result;
++        return physicalResolution;
++    }
++    if (state.layerStackSpaceRect.width <= 0 || state.layerStackSpaceRect.height <= 0) {
++        return physicalResolution;
++    }
++    return {state.layerStackSpaceRect.width, state.layerStackSpaceRect.height};
++}
++
++// Scale the boot animation layer when the render surface is smaller than the
++// layer-stack space (for example when max_graphics_width/height caps the
++// surface on a 4K display) so the animation still fills the whole display.
++void BootAnimation::applySurfaceScale(const Display& display) {
++    ATRACE_CALL();
++    if (!display.surfaceControl || display.width <= 0 || display.height <= 0 ||
++        display.layerStackResolution.width <= 0 ||
++        display.layerStackResolution.height <= 0 ||
++        parseOrientationProperty() != ui::ROTATION_0) {
++        return;
++    }
++    const float scaleX = static_cast<float>(display.layerStackResolution.width) /
++                         static_cast<float>(display.width);
++    const float scaleY = static_cast<float>(display.layerStackResolution.height) /
++                         static_cast<float>(display.height);
++    SurfaceComposerClient::Transaction()
++            .setMatrix(display.surfaceControl, scaleX, 0.0f, 0.0f, scaleY)
++            .apply();
+ }
+ 
+ status_t BootAnimation::readyToRun() {
+@@ -530,10 +546,13 @@
+             return error;
+         }
+         display.physicalResolution = displayMode.resolution;
++        display.layerStackResolution = getLayerStackResolution(display.displayToken,
++                                                               display.physicalResolution);
+         // Honor any WindowManager layer-stack-space override that's already in
+-        // effect (otherwise SurfaceFlinger clips our surface to it).
+-        ui::Size resolution = getEffectiveResolution(display.displayToken,
+-                                                    display.physicalResolution);
++        // effect (otherwise SurfaceFlinger clips our surface to it), and limit
++        // the render surface size to max_graphics_width/height.
++        ui::Size resolution = limitSurfaceSize(display.layerStackResolution.width,
++                                               display.layerStackResolution.height);
+         // Create the native surface
+         display.surfaceControl =
+                 session()->createSurface(String8("BootAnimation"), resolution.width,
+@@ -563,6 +582,7 @@
+         // device orientation. For example, on tablets that may want to keep natural orientation
+         // portrait for applications compatibility and to have the boot animation in landscape.
+         rotateAwayFromNaturalOrientationIfNeeded(display);
++        applySurfaceScale(display);
+ 
+         projectSceneToWindow(display);
+     } // end iteration over all display tokens
+@@ -646,28 +666,38 @@
+ void BootAnimation::resizeSurface(int newWidth, int newHeight, Display& display) {
+     ATRACE_CALL();
+     // We assume this function is called on the animation thread.
+-    if (newWidth == display.width && newHeight == display.height) {
++    const auto limitedSize = limitSurfaceSize(newWidth, newHeight);
++    const bool layerStackChanged = newWidth != display.layerStackResolution.width ||
++                                   newHeight != display.layerStackResolution.height;
++    const bool surfaceChanged = limitedSize.width != display.width ||
++                                limitedSize.height != display.height;
++    if (!layerStackChanged && !surfaceChanged) {
+         return;
+     }
+ 
+-    eglMakeCurrent(mEgl, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+-    eglDestroySurface(mEgl, display.eglSurface);
+-
+-    const auto limitedSize = limitSurfaceSize(newWidth, newHeight);
+-    display.width = limitedSize.width;
+-    display.height = limitedSize.height;
+-
+-    display.surfaceControl->updateDefaultBufferSize(display.width, display.height);
+-    EGLConfig config = getEglConfig(mEgl);
+-    EGLSurface eglSurface = eglCreateWindowSurface(mEgl, config, display.surface.get(), nullptr);
+-    if (eglMakeCurrent(mEgl, eglSurface, eglSurface, mEglContext) == EGL_FALSE) {
+-        SLOGE("Can't make the new eglSurface current. Error %d", eglGetError());
+-        return;
+-    }
+-
+-    projectSceneToWindow(display);
+-
+-    display.eglSurface = eglSurface;
++    display.layerStackResolution = {newWidth, newHeight};
++
++    if (surfaceChanged) {
++        eglMakeCurrent(mEgl, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
++        eglDestroySurface(mEgl, display.eglSurface);
++
++        display.width = limitedSize.width;
++        display.height = limitedSize.height;
++
++        display.surfaceControl->updateDefaultBufferSize(display.width, display.height);
++        EGLConfig config = getEglConfig(mEgl);
++        EGLSurface eglSurface =
++                eglCreateWindowSurface(mEgl, config, display.surface.get(), nullptr);
++        if (eglMakeCurrent(mEgl, eglSurface, eglSurface, mEglContext) == EGL_FALSE) {
++            SLOGE("Can't make the new eglSurface current. Error %d", eglGetError());
++            return;
++        }
++
++        projectSceneToWindow(display);
++        display.eglSurface = eglSurface;
++    }
++
++    applySurfaceScale(display);
+ }
+ 
+ bool BootAnimation::preloadAnimation() {
+@@ -1751,14 +1781,16 @@
+ void BootAnimation::checkAndApplyResolutionOverride() {
+     ATRACE_CALL();
+     for (auto& display : mDisplays) {
+-        const ui::Size effective =
+-                getEffectiveResolution(display.displayToken, display.physicalResolution);
+-        if (effective.width == display.width && effective.height == display.height) {
++        const ui::Size layerStack =
++                getLayerStackResolution(display.displayToken, display.physicalResolution);
++        if (layerStack.width == display.layerStackResolution.width &&
++            layerStack.height == display.layerStackResolution.height) {
+             continue;
+         }
+-        SLOGV("Effective resolution changed to [%dx%d] from [%dx%d]",
+-              effective.width, effective.height, display.width, display.height);
+-        resizeSurface(effective.width, effective.height, display);
++        SLOGV("Layer stack resolution changed to [%dx%d] from [%dx%d]",
++              layerStack.width, layerStack.height,
++              display.layerStackResolution.width, display.layerStackResolution.height);
++        resizeSurface(layerStack.width, layerStack.height, display);
+     }
+ }
+ 
+--- a/frameworks/base/cmds/bootanimation/BootAnimation.h
++++ b/frameworks/base/cmds/bootanimation/BootAnimation.h
+@@ -128,6 +128,7 @@
+         int initWidth;
+         int initHeight;
+         ui::Size physicalResolution;
++        ui::Size layerStackResolution;
+         EGLDisplay  eglSurface;
+         sp<IBinder> displayToken;
+         sp<SurfaceControl> surfaceControl;
+@@ -219,8 +220,9 @@
+     bool preloadAnimation();
+     EGLConfig getEglConfig(const EGLDisplay&);
+     ui::Size limitSurfaceSize(int width, int height) const;
+-    ui::Size getEffectiveResolution(const sp<IBinder>& displayToken,
+-                                    const ui::Size& physicalResolution) const;
++    ui::Size getLayerStackResolution(const sp<IBinder>& displayToken,
++                                     const ui::Size& physicalResolution) const;
++    void applySurfaceScale(const Display& display);
+     void checkAndApplyResolutionOverride();
+     void resizeSurface(int newWidth, int newHeight, Display& display);
+     void projectSceneToWindow(const Display& display);

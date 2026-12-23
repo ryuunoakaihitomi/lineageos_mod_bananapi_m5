@@ -1,0 +1,24 @@
+--- a/device/amlogic/sepolicy/common/vendor/file_contexts
++++ b/device/amlogic/sepolicy/common/vendor/file_contexts
+@@ -47,6 +47,11 @@
+ /dev/block/by-name/vbmeta_system(_[ab])?    u:object_r:vbmeta_block_device:s0
+ /dev/block/by-name/vendor_boot(_[ab])?      u:object_r:boot_block_device:s0
+ 
++# Raw MBR partitions on the single TF image (no by-name symlinks).
++/dev/block/mmcblk1p2                   u:object_r:metadata_block_device:s0
++/dev/block/mmcblk1p3                   u:object_r:super_block_device:s0
++/dev/block/mmcblk1p5                   u:object_r:userdata_block_device:s0
++
+ /dev/dtb                            u:object_r:dtb_block_device:s0
+ 
+ /dev/dm-[0-9]+                      u:object_r:dm_device:s0
+--- a/device/amlogic/sepolicy/common/vendor/init.te
++++ b/device/amlogic/sepolicy/common/vendor/init.te
+@@ -1,6 +1,7 @@
+ allow init {
+     boot_block_device
+     vbmeta_block_device
++    super_block_device
+ }:{ lnk_file blk_file} relabelto;
+ 
+ # init recreates the emmc boot-partition symlinks (mmcblk0boot0/1) under /dev/block

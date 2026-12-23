@@ -1,0 +1,95 @@
+--- a/system/core/init/reboot.cpp
++++ b/system/core/init/reboot.cpp
+@@ -35,6 +35,7 @@
+ #include <sys/syscall.h>
+ #include <sys/types.h>
+ #include <sys/wait.h>
++#include <unistd.h>
+ 
+ #include <chrono>
+ #include <map>
+@@ -1058,6 +1059,33 @@
+     return false;
+ }
+ 
++// The BPI-M5 TF boot chain uses a FAT flag file on p1 instead of a misc
++// partition/BCB: U-Boot sdboot boots recovery when boot_ok is absent. Remove
++// the flag before a requested recovery reboot. Failure is logged but does not
++// abort the reboot.
++static void RemoveBootOk() {
++    constexpr const char* kBootDevice = "/dev/block/mmcblk1p1";
++    constexpr const char* kMountPoint = "/mnt/boot_ok";
++    constexpr const char* kBootOk = "/mnt/boot_ok/boot_ok";
++
++    if (mkdir(kMountPoint, 0755) != 0 && errno != EEXIST) {
++        PLOG(WARNING) << "recovery reboot: cannot create " << kMountPoint;
++        return;
++    }
++    if (mount(kBootDevice, kMountPoint, "vfat", 0, nullptr) != 0) {
++        PLOG(WARNING) << "recovery reboot: cannot mount " << kBootDevice;
++        return;
++    }
++    if (unlink(kBootOk) == 0) {
++        LOG(INFO) << "recovery reboot: removed " << kBootOk;
++    } else if (errno != ENOENT) {
++        PLOG(WARNING) << "recovery reboot: cannot remove " << kBootOk;
++    }
++    if (umount2(kMountPoint, 0) != 0) {
++        PLOG(WARNING) << "recovery reboot: cannot unmount " << kMountPoint;
++    }
++}
++
+ void HandleShutdownRequestedMessage(const std::string& command) {
+     int cmd;
+     Timer t;
+@@ -1115,17 +1143,19 @@
+                                << err;
+                 }
+             } else if (reboot_target == "recovery") {
++                RemoveBootOk();
+                 bootloader_message boot = {};
+                 if (std::string err; !read_bootloader_message(&boot, &err)) {
+                     LOG(ERROR) << "Failed to read bootloader message: " << err;
+                 }
+                 // Update the boot command field if it's empty, and preserve
+-                // the other arguments in the bootloader message.
++                // the other arguments in the bootloader message. This device
++                // has no misc partition, so a BCB failure must not abort the
++                // reboot; the boot_ok removal above is what selects recovery.
+                 if (!CommandIsPresent(&boot)) {
+                     strlcpy(boot.command, "boot-recovery", sizeof(boot.command));
+                     if (std::string err; !write_bootloader_message(boot, &err)) {
+                         LOG(ERROR) << "Failed to set bootloader message: " << err;
+-                        return;
+                     }
+                 }
+             } else if (std::find(cmd_params.begin(), cmd_params.end(), "quiescent") !=
+@@ -1145,6 +1175,7 @@
+                 }
+             } else if (reboot_target == "sideload" || reboot_target == "sideload-auto-reboot" ||
+                        reboot_target == "fastboot") {
++                RemoveBootOk();
+                 std::string arg = reboot_target == "sideload-auto-reboot" ? "sideload_auto_reboot"
+                                                                           : reboot_target;
+                 const std::vector<std::string> options = {
+@@ -1153,7 +1184,6 @@
+                 std::string err;
+                 if (!write_bootloader_message(options, &err)) {
+                     LOG(ERROR) << "Failed to set bootloader message: " << err;
+-                    return;
+                 }
+                 reboot_target = "recovery";
+             }
+--- a/system/sepolicy/private/init.te
++++ b/system/sepolicy/private/init.te
+@@ -284,6 +284,10 @@
+   enforce_debugfs_restriction(`-debugfs_type')
+ }:filesystem ~{ relabelto associate };
+ 
++# BPI-M5 TF layout: init removes the p1 boot_ok flag before a recovery reboot.
++allow init vfat:dir rw_dir_perms;
++allow init vfat:file create_file_perms;
++
+ # Allow init to mount/unmount debugfs in non-user builds.
+ enforce_debugfs_restriction(`
+   userdebug_or_eng(`allow init debugfs_type:filesystem { mount unmount };')

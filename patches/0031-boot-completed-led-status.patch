@@ -1,0 +1,24 @@
+--- a/device/amlogic/g12-common/init/init.amlogic.board.rc
++++ b/device/amlogic/g12-common/init/init.amlogic.board.rc
+@@ -30,3 +30,8 @@
+     write /dev/cpuset/background/cpus 3
+     write /dev/cpuset/restricted/cpus 3
+     write /dev/cpuset/system-background/cpus 2-3
++    # Android boot completed: blue off, green heartbeat. Boot/recovery keep
++    # the kernel defaults (blue heartbeat, green solid).
++    write /sys/class/leds/sys_led/trigger none
++    write /sys/class/leds/sys_led/brightness 0
++    write /sys/class/leds/net_led/trigger heartbeat
+--- a/device/amlogic/sepolicy/common/vendor/file_contexts
++++ b/device/amlogic/sepolicy/common/vendor/file_contexts
+@@ -212,6 +212,10 @@
+ 
+ /sys/devices/platform/gpioleds/leds/green/brightness            u:object_r:sysfs_status_led:s0
+ /sys/devices/platform/gpioleds/leds/red/brightness              u:object_r:sysfs_status_led:s0
++/sys/devices/platform/gpioleds/leds/net_led/brightness          u:object_r:sysfs_status_led:s0
++/sys/devices/platform/gpioleds/leds/net_led/trigger             u:object_r:sysfs_status_led:s0
++/sys/devices/platform/gpioleds/leds/sys_led/brightness          u:object_r:sysfs_status_led:s0
++/sys/devices/platform/gpioleds/leds/sys_led/trigger             u:object_r:sysfs_status_led:s0
+ 
+ /sys/devices/platform/pwmleds/leds/yellow_led/brightness        u:object_r:sysfs_status_led:s0
+ /sys/devices/platform/pwmleds/leds/sys_led/brightness           u:object_r:sysfs_status_led:s0

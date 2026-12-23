@@ -1,0 +1,59 @@
+--- a/device/amlogic/g12-common/init/fstab.sdcard.amlogic
++++ b/device/amlogic/g12-common/init/fstab.sdcard.amlogic
+@@ -1,25 +1,18 @@
+ ## Dynamic partitions
+-odm                   /odm                erofs     ro                                                               wait,avb,logical,first_stage_mount
+-product               /product            ext4      ro,barrier=1                                                     wait,avb,logical,first_stage_mount
+-product               /product            erofs     ro                                                               wait,avb,logical,first_stage_mount
+-system                /system             ext4      ro,barrier=1                                                     wait,avb=vbmeta,logical,first_stage_mount
+-system                /system             erofs     ro                                                               wait,avb=vbmeta,logical,first_stage_mount
+-system_dlkm           /system_dlkm        erofs     ro                                                               wait,avb,logical,first_stage_mount
+-system_ext            /system_ext         ext4      ro,barrier=1                                                     wait,avb,logical,first_stage_mount
+-system_ext            /system_ext         erofs     ro                                                               wait,avb,logical,first_stage_mount
+-vendor                /vendor             erofs     ro                                                               wait,avb,logical,first_stage_mount
+-vendor_dlkm           /vendor_dlkm        erofs     ro                                                               wait,avb,logical,first_stage_mount
++odm                   /odm                erofs     ro                                                               wait,logical,first_stage_mount
++product               /product            ext4      ro,barrier=1                                                     wait,logical,first_stage_mount
++product               /product            erofs     ro                                                               wait,logical,first_stage_mount
++system                /system             ext4      ro,barrier=1                                                     wait,logical,first_stage_mount
++system                /system             erofs     ro                                                               wait,logical,first_stage_mount
++system_dlkm           /system_dlkm        erofs     ro                                                               wait,logical,first_stage_mount
++system_ext            /system_ext         ext4      ro,barrier=1                                                     wait,logical,first_stage_mount
++system_ext            /system_ext         erofs     ro                                                               wait,logical,first_stage_mount
++vendor                /vendor             erofs     ro                                                               wait,logical,first_stage_mount
++vendor_dlkm           /vendor_dlkm        erofs     ro                                                               wait,logical,first_stage_mount
+ 
+ ## Block devices
+-/dev/block/boot       /boot               emmc      defaults                                                         recoveryonly
+-/dev/block/cache      /cache              ext4      noatime,nosuid,nodev,nodelalloc,nomblk_io_submit,errors=panic    wait,check,formattable
+-/dev/block/mmcblk1p5  /data               ext4      noatime,nosuid,nodev,nodelalloc,nomblk_io_submit,errors=panic    latemount,wait,check,quota,formattable,reservedsize=32M,checkpoint=block
+-/dev/block/dtbo       /dtbo               emmc      defaults                                                         defaults
+-/dev/block/mmcblk1p2  /metadata           ext4      noatime,nosuid,nodev,nodelalloc,nomblk_io_submit,errors=panic    wait,check,formattable,first_stage_mount
+-/dev/block/misc       /misc               emmc      defaults                                                         defaults
+-/dev/block/param      /mnt/vendor/param   ext4      noatime,nosuid,nodev,nodelalloc,nomblk_io_submit,errors=panic    wait,check,quota,formattable,nofail
+-/dev/block/recovery   /recovery           emmc      defaults                                                         recoveryonly
+-/dev/block/tee        /mnt/vendor/tee     ext4      noatime,nosuid,nodev,nodelalloc,nomblk_io_submit,errors=panic    wait,check,formattable,nofail
++/dev/block/mmcblk1p5  /data               ext4      noatime,nosuid,nodev,commit=30,errors=panic    latemount,wait,check,formattable,reservedsize=32M,fsverity
++/dev/block/mmcblk1p2  /metadata           ext4      noatime,nosuid,nodev,errors=panic    wait,check,formattable,first_stage_mount
+ 
+ ## Virtual devices
+ /dev/block/loop       auto                loop      defaults                                                         voldmanaged=loop:auto
+--- a/device/amlogic/g12-common/init/fstab_no_avb.sdcard.amlogic
++++ b/device/amlogic/g12-common/init/fstab_no_avb.sdcard.amlogic
+@@ -11,14 +11,8 @@
+ vendor_dlkm           /vendor_dlkm        erofs     ro                                                               wait,logical,first_stage_mount
+ 
+ ## Block devices
+-/dev/block/boot       /boot               emmc      defaults                                                         recoveryonly
+-/dev/block/cache      /cache              ext4      noatime,nosuid,nodev,nodelalloc,nomblk_io_submit,errors=panic    wait,check,formattable
+-/dev/block/mmcblk1p5  /data               ext4      noatime,nosuid,nodev,nodelalloc,nomblk_io_submit,errors=panic    latemount,wait,check,quota,formattable,reservedsize=32M,checkpoint=block
+-/dev/block/dtbo       /dtbo               emmc      defaults                                                         defaults
+-/dev/block/mmcblk1p2  /metadata           ext4      noatime,nosuid,nodev,nodelalloc,nomblk_io_submit,errors=panic    wait,check,formattable,first_stage_mount
+-/dev/block/misc       /misc               emmc      defaults                                                         defaults
+-/dev/block/param      /mnt/vendor/param   ext4      noatime,nosuid,nodev,nodelalloc,nomblk_io_submit,errors=panic    wait,check,quota,formattable,nofail
+-/dev/block/recovery   /recovery           emmc      defaults                                                         recoveryonly
++/dev/block/mmcblk1p5  /data               ext4      noatime,nosuid,nodev,commit=30,errors=panic    latemount,wait,check,formattable,reservedsize=32M,fsverity
++/dev/block/mmcblk1p2  /metadata           ext4      noatime,nosuid,nodev,errors=panic    wait,check,formattable,first_stage_mount
+ 
+ ## Virtual devices
+ /dev/block/loop       auto                loop      defaults                                                         voldmanaged=loop:auto

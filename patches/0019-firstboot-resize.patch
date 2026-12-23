@@ -1,0 +1,749 @@
+--- a/device/amlogic/g12-common/g12.mk
++++ b/device/amlogic/g12-common/g12.mk
+@@ -93,7 +93,9 @@
+     init.amlogic.wifi.rc \
+     init.recovery.amlogic.rc \
+     seriallog.rc \
+-    seriallog.sh
++    seriallog.sh \
++    firstboot.rc \
++    firstboot_resize
+ 
+ ## Partitions
+ PRODUCT_USE_DYNAMIC_PARTITIONS := true
+--- a/device/amlogic/g12-common/init/Android.bp
++++ b/device/amlogic/g12-common/init/Android.bp
+@@ -96,3 +96,20 @@
+     sub_dir: "bin",
+     soc_specific: true,
+ }
++
++prebuilt_etc {
++    name: "firstboot.rc",
++    src: "firstboot.rc",
++    sub_dir: "init/hw",
++    soc_specific: true,
++}
++
++cc_binary {
++    name: "firstboot_resize",
++    srcs: ["firstboot_resize.c"],
++    vendor: true,
++    cflags: [
++        "-Wall",
++        "-Werror",
++    ],
++}
+--- /dev/null
++++ b/device/amlogic/g12-common/init/firstboot.rc
+@@ -0,0 +1,8 @@
++service firstboot_resize /vendor/bin/firstboot_resize
++    class core
++    user root
++    group root system
++    seclabel u:r:firstboot:s0
++    oneshot
++    disabled
++    stdio_to_kmsg
+--- /dev/null
++++ b/device/amlogic/g12-common/init/firstboot_resize.c
+@@ -0,0 +1,633 @@
++/*
++ * firstboot_resize: grow the MBR userdata partition (p5) to the end of the
++ * TF card before Android mounts /data.
++ *
++ * The slim image can end inside p3 (before the EBR and p5 sectors), while
++ * the MBR still describes the original 14 GiB layout. The first boot
++ * therefore may see no p5 device at all, or a p5 that is too small for a
++ * bigger card. This helper rewrites the EBR and MBR size fields to the real
++ * card size and asks the kernel to create/resize the p5 device with BLKPG.
++ * The block device is not re-read wholesale, because /metadata (p2) and the
++ * super logical partitions (p3) are already open at this point.
++ *
++ * The partition start is never changed. Refuse to touch anything that does
++ * not look like the project MBR layout.
++ *
++ * Build: device/amlogic/g12-common/init/Android.bp (vendor cc_binary).
++ */
++
++#define _GNU_SOURCE
++/* The Android userspace is 32-bit: without this, off_t is 32-bit and the
++ * pread() at the EBR sector (~4.4 GiB) is truncated to a small offset. The
++ * 64-bit host gate cannot catch that. */
++#define _FILE_OFFSET_BITS 64
++
++#include <errno.h>
++#include <fcntl.h>
++#include <inttypes.h>
++#include <linux/blkpg.h>
++#include <linux/fs.h>
++#include <stdarg.h>
++#include <stdbool.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <string.h>
++#include <sys/ioctl.h>
++#include <sys/types.h>
++#include <unistd.h>
++
++/* Standard 512-byte MBR/EBR layout. */
++#define SECTOR_SIZE 512
++#define MBR_SECTOR 0
++#define MBR_DISK_SIGNATURE_OFFSET 440
++#define MBR_PART_OFFSET 446
++#define MBR_PART_ENTRY_SIZE 16
++#define MBR_PART_COUNT 4
++#define MBR_PART_TYPE_OFFSET 4
++#define MBR_PART_START_OFFSET 8
++#define MBR_PART_SECTORS_OFFSET 12
++#define MBR_SIGNATURE_OFFSET 510
++#define MBR_SIGNATURE_LO 0x55
++#define MBR_SIGNATURE_HI 0xaa
++/* MBR partition type codes. */
++#define MBR_TYPE_EXTENDED 0x05
++#define MBR_TYPE_EXTENDED_LBA 0x0f
++#define MBR_TYPE_FAT32_LBA 0x0c
++#define MBR_TYPE_LINUX 0x83
++
++/* Project MBR layout (512 MiB p1, 100 MiB p2, 4 GiB p3, then p4). */
++#define PROJECT_P1_START 8192U
++#define PROJECT_P1_SECTORS 1048576U
++#define PROJECT_P2_START 1056768U
++#define PROJECT_P2_SECTORS 204800U
++#define PROJECT_P3_START 1261568U
++#define PROJECT_P3_SECTORS 8388608U
++#define PROJECT_P4_START 9650176U
++
++#define P5_PARTNO 5
++#define P5_ZERO_BYTES (64 * 1024)
++#define P5_ZERO_CHUNK_BYTES 4096
++/* The project EBR places p5 2048 sectors (1 MiB) after the extended start. */
++#define P5_GAP_SECTORS 2048U
++/* Keep at least 1 MiB of p5 payload beyond the gap. */
++#define P5_MIN_SECTORS 2048U
++#define P5_NODE_TIMEOUT_MS 5000
++#define P5_NODE_POLL_MS 100
++
++/* MBR partition sizes are 32-bit sector counts. */
++#define MBR_MAX_SECTORS ((uint64_t)UINT32_MAX)
++
++/* "M5FB" stored little-endian in the 4-byte MBR disk-signature field by
++ * make_slim_image.sh. It means "this card was just flashed with the slim
++ * image; zero the p5 header so fs_mgr formats /data even if the writer skipped
++ * zero blocks." */
++#define M5FB_MAGIC ((uint32_t)'M' | ((uint32_t)'5' << 8) | ((uint32_t)'F' << 16) | \
++                    ((uint32_t)'B' << 24))
++
++struct part_entry {
++    int index;
++    uint8_t type;
++    uint32_t start;
++    uint32_t sectors;
++};
++
++struct disk_layout {
++    uint8_t mbr[SECTOR_SIZE];
++    uint8_t ebr[SECTOR_SIZE];
++    struct part_entry extended;
++    struct part_entry userdata;
++    uint64_t disk_sectors;
++    bool fresh_image;
++};
++
++static void logmsg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
++
++static void logmsg(const char* fmt, ...) {
++    va_list ap;
++    va_start(ap, fmt);
++    vfprintf(stderr, fmt, ap);
++    va_end(ap);
++    fputc('\n', stderr);
++    fflush(stderr);
++}
++
++static uint32_t get_le32(const uint8_t* p) {
++    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) |
++           ((uint32_t)p[3] << 24);
++}
++
++static void put_le32(uint8_t* p, uint32_t value) {
++    p[0] = (uint8_t)(value & 0xff);
++    p[1] = (uint8_t)((value >> 8) & 0xff);
++    p[2] = (uint8_t)((value >> 16) & 0xff);
++    p[3] = (uint8_t)((value >> 24) & 0xff);
++}
++
++static bool read_sector(int fd, uint64_t sector, uint8_t* buf) {
++    size_t done = 0;
++    const off_t offset = (off_t)(sector * SECTOR_SIZE);
++    while (done < SECTOR_SIZE) {
++        ssize_t n = pread(fd, buf + done, SECTOR_SIZE - done, offset + (off_t)done);
++        if (n < 0 && errno == EINTR) continue;
++        if (n < 0) {
++            logmsg("read sector %" PRIu64 " failed: %s", sector, strerror(errno));
++            return false;
++        }
++        if (n == 0) {
++            logmsg("short read at sector %" PRIu64, sector);
++            return false;
++        }
++        done += (size_t)n;
++    }
++    return true;
++}
++
++static bool write_sector(int fd, uint64_t sector, const uint8_t* buf) {
++    size_t done = 0;
++    const off_t offset = (off_t)(sector * SECTOR_SIZE);
++    while (done < SECTOR_SIZE) {
++        ssize_t n = pwrite(fd, buf + done, SECTOR_SIZE - done, offset + (off_t)done);
++        if (n < 0 && errno == EINTR) continue;
++        if (n < 0) {
++            logmsg("write sector %" PRIu64 " failed: %s", sector, strerror(errno));
++            return false;
++        }
++        if (n == 0) {
++            logmsg("short write at sector %" PRIu64, sector);
++            return false;
++        }
++        done += (size_t)n;
++    }
++    return true;
++}
++
++static bool has_signature(const uint8_t* sector) {
++    return sector[MBR_SIGNATURE_OFFSET] == MBR_SIGNATURE_LO &&
++           sector[MBR_SIGNATURE_OFFSET + 1] == MBR_SIGNATURE_HI;
++}
++
++static bool is_extended(uint8_t type) {
++    return type == MBR_TYPE_EXTENDED || type == MBR_TYPE_EXTENDED_LBA;
++}
++
++static struct part_entry read_part_entry(const uint8_t* table, int index) {
++    const uint8_t* p = table + MBR_PART_OFFSET + index * MBR_PART_ENTRY_SIZE;
++    const struct part_entry entry = {
++            .index = index,
++            .type = p[MBR_PART_TYPE_OFFSET],
++            .start = get_le32(p + MBR_PART_START_OFFSET),
++            .sectors = get_le32(p + MBR_PART_SECTORS_OFFSET),
++    };
++    return entry;
++}
++
++static void set_part_sectors(uint8_t* table, int index, uint32_t sectors) {
++    put_le32(table + MBR_PART_OFFSET + index * MBR_PART_ENTRY_SIZE +
++                     MBR_PART_SECTORS_OFFSET,
++             sectors);
++}
++
++static bool find_project_mbr(const uint8_t* mbr, struct part_entry* extended) {
++    const struct part_entry p1 = read_part_entry(mbr, 0);
++    const struct part_entry p2 = read_part_entry(mbr, 1);
++    const struct part_entry p3 = read_part_entry(mbr, 2);
++    const struct part_entry p4 = read_part_entry(mbr, 3);
++    if (p1.type != MBR_TYPE_FAT32_LBA || p1.start != PROJECT_P1_START ||
++        p1.sectors != PROJECT_P1_SECTORS) {
++        return false;
++    }
++    if (p2.type != MBR_TYPE_LINUX || p2.start != PROJECT_P2_START ||
++        p2.sectors != PROJECT_P2_SECTORS) {
++        return false;
++    }
++    if (p3.type != MBR_TYPE_LINUX || p3.start != PROJECT_P3_START ||
++        p3.sectors != PROJECT_P3_SECTORS) {
++        return false;
++    }
++    if (!is_extended(p4.type) || p4.start != PROJECT_P4_START ||
++        p4.sectors == 0) {
++        return false;
++    }
++    *extended = p4;
++    return true;
++}
++
++static bool find_userdata(const uint8_t* ebr, uint32_t ebr_start, struct part_entry* out) {
++    const struct part_entry first = read_part_entry(ebr, 0);
++    if (first.type != MBR_TYPE_LINUX || first.start != P5_GAP_SECTORS) {
++        return false;
++    }
++    /* The project layout has exactly one logical partition (p5); reject any
++     * other entry, including another EBR chain link. */
++    for (int i = 1; i < MBR_PART_COUNT; i++) {
++        const struct part_entry extra = read_part_entry(ebr, i);
++        if (extra.type != 0 || extra.start != 0 || extra.sectors != 0) {
++            return false;
++        }
++    }
++    const uint64_t start = (uint64_t)ebr_start + first.start;
++    if (start > UINT32_MAX) return false;
++    *out = first;
++    out->start = (uint32_t)start;
++    return true;
++}
++
++static void make_project_ebr(struct disk_layout* layout) {
++    memset(layout->ebr, 0, sizeof(layout->ebr));
++    layout->userdata.index = 0;
++    layout->userdata.type = MBR_TYPE_LINUX;
++    layout->userdata.start = layout->extended.start + P5_GAP_SECTORS;
++    layout->userdata.sectors = 0;
++    layout->ebr[MBR_PART_OFFSET + MBR_PART_TYPE_OFFSET] = layout->userdata.type;
++    put_le32(layout->ebr + MBR_PART_OFFSET + MBR_PART_START_OFFSET, P5_GAP_SECTORS);
++    layout->ebr[MBR_SIGNATURE_OFFSET] = MBR_SIGNATURE_LO;
++    layout->ebr[MBR_SIGNATURE_OFFSET + 1] = MBR_SIGNATURE_HI;
++}
++
++static bool read_layout(int fd, const char* disk, struct disk_layout* layout) {
++    uint64_t disk_bytes = 0;
++    if (ioctl(fd, BLKGETSIZE64, &disk_bytes) != 0) {
++        logmsg("BLKGETSIZE64 %s failed: %s", disk, strerror(errno));
++        return false;
++    }
++    layout->disk_sectors = disk_bytes / SECTOR_SIZE;
++
++    if (!read_sector(fd, MBR_SECTOR, layout->mbr)) return false;
++    if (!has_signature(layout->mbr)) {
++        logmsg("no MBR signature on %s", disk);
++        return false;
++    }
++    layout->fresh_image =
++            get_le32(layout->mbr + MBR_DISK_SIGNATURE_OFFSET) == M5FB_MAGIC;
++    if (layout->fresh_image) logmsg("first boot after flashing the slim image");
++
++    if (!find_project_mbr(layout->mbr, &layout->extended)) {
++        logmsg("MBR is not the project layout");
++        return false;
++    }
++    if (layout->disk_sectors <= layout->extended.start) {
++        logmsg("card too small for the project layout (%" PRIu64 " sectors)",
++               layout->disk_sectors);
++        return false;
++    }
++
++    if (!read_sector(fd, layout->extended.start, layout->ebr)) return false;
++    if (has_signature(layout->ebr)) {
++        if (!find_userdata(layout->ebr, layout->extended.start, &layout->userdata) ||
++            layout->userdata.sectors == 0) {
++            logmsg("EBR at sector %" PRIu32 " is not the project layout",
++                   layout->extended.start);
++            return false;
++        }
++        const uint64_t ext_start = layout->extended.start;
++        const uint64_t ext_end = ext_start + layout->extended.sectors;
++        const uint64_t p5_start = layout->userdata.start;
++        const uint64_t p5_end = p5_start + layout->userdata.sectors;
++        if (p5_start < ext_start || p5_end > ext_end || p5_end < p5_start) {
++            logmsg("p5 range %" PRIu64 "+%" PRIu32 " is outside the extended partition",
++                   p5_start, layout->userdata.sectors);
++            return false;
++        }
++        return true;
++    }
++
++    /* The slim image omits the EBR/p5 sectors when p3 data was truncated
++     * before p4. Only a freshly flashed slim card may synthesize the project
++     * EBR; a non-fresh card with no EBR signature is refused untouched. */
++    if (!layout->fresh_image) {
++        logmsg("no EBR signature at sector %" PRIu32
++               " on a non-fresh card; refusing to create one",
++               layout->extended.start);
++        return false;
++    }
++    if (layout->extended.sectors <= P5_GAP_SECTORS ||
++        layout->extended.start > UINT32_MAX - P5_GAP_SECTORS) {
++        logmsg("extended partition too small for p5");
++        return false;
++    }
++    logmsg("no EBR signature at sector %" PRIu32 "; creating a new EBR",
++           layout->extended.start);
++    make_project_ebr(layout);
++    return true;
++}
++
++static bool write_sector_synced(int fd, uint64_t sector, const uint8_t* buf) {
++    if (!write_sector(fd, sector, buf)) return false;
++    if (fsync(fd) != 0) {
++        logmsg("fsync failed: %s", strerror(errno));
++        return false;
++    }
++    return true;
++}
++
++static bool rewrite_table(int fd, struct disk_layout* layout, uint32_t extended_size,
++                          uint32_t userdata_size) {
++    /* Update both buffers first, then persist in an order that keeps the
++     * logical partition inside the extended container after a power loss:
++     * growth writes the MBR first, shrinking writes the EBR first. */
++    set_part_sectors(layout->ebr, layout->userdata.index, userdata_size);
++    set_part_sectors(layout->mbr, layout->extended.index, extended_size);
++    const bool growing = extended_size >= layout->extended.sectors &&
++                         userdata_size >= layout->userdata.sectors;
++    if (growing) {
++        if (!write_sector_synced(fd, MBR_SECTOR, layout->mbr)) return false;
++        if (!write_sector_synced(fd, layout->extended.start, layout->ebr)) {
++            return false;
++        }
++    } else {
++        if (!write_sector_synced(fd, layout->extended.start, layout->ebr)) {
++            return false;
++        }
++        if (!write_sector_synced(fd, MBR_SECTOR, layout->mbr)) return false;
++    }
++    layout->extended.sectors = extended_size;
++    layout->userdata.sectors = userdata_size;
++    return true;
++}
++
++static int blkpg_op(int fd, int op, int pno, uint64_t start_bytes, uint64_t length_bytes,
++                    const char* devname) {
++    struct blkpg_partition part;
++    struct blkpg_ioctl_arg arg;
++
++    memset(&part, 0, sizeof(part));
++    part.start = (int64_t)start_bytes;
++    part.length = (int64_t)length_bytes;
++    part.pno = pno;
++    snprintf(part.devname, sizeof(part.devname), "%s", devname);
++
++    memset(&arg, 0, sizeof(arg));
++    arg.op = op;
++    arg.datalen = sizeof(part);
++    arg.data = &part;
++    return ioctl(fd, BLKPG, &arg);
++}
++
++static bool wait_for_p5_node(const char* path);
++
++static bool resize_live(int fd, const char* p5_name, const char* p5_path,
++                        uint64_t start_bytes, uint64_t length_bytes) {
++    if (blkpg_op(fd, BLKPG_RESIZE_PARTITION, P5_PARTNO, start_bytes, length_bytes,
++                 p5_name) == 0) {
++        return true;
++    }
++
++    const int resize_errno = errno;
++    const bool unsupported = resize_errno == EINVAL || resize_errno == ENOTTY ||
++                             resize_errno == EOPNOTSUPP;
++    if (!unsupported) {
++        logmsg("BLKPG resize failed: %s", strerror(resize_errno));
++        return false;
++    }
++    logmsg("BLKPG resize unsupported (%s); trying delete/add", strerror(resize_errno));
++    if (blkpg_op(fd, BLKPG_DEL_PARTITION, P5_PARTNO, 0, 0, p5_name) != 0) {
++        logmsg("BLKPG delete failed: %s", strerror(errno));
++        return false;
++    }
++    if (blkpg_op(fd, BLKPG_ADD_PARTITION, P5_PARTNO, start_bytes, length_bytes,
++                 p5_name) != 0) {
++        logmsg("BLKPG add failed: %s (the new MBR will apply on reboot)",
++               strerror(errno));
++        return false;
++    }
++    return wait_for_p5_node(p5_path);
++}
++
++/* Returns false on an error other than ENOENT; *exists is false when p5 has
++ * no device node yet. */
++static bool p5_size(const char* path, bool* exists, uint64_t* bytes) {
++    *exists = false;
++    int fd = open(path, O_RDONLY | O_CLOEXEC);
++    if (fd < 0) {
++        if (errno == ENOENT) return true;
++        logmsg("open %s failed: %s", path, strerror(errno));
++        return false;
++    }
++    *exists = true;
++    const bool ok = ioctl(fd, BLKGETSIZE64, bytes) == 0;
++    if (!ok) logmsg("BLKGETSIZE64 %s failed: %s", path, strerror(errno));
++    close(fd);
++    return ok;
++}
++
++static bool wait_for_p5_node(const char* path) {
++    int last_errno = 0;
++    for (int waited = 0;; waited += P5_NODE_POLL_MS) {
++        int fd = open(path, O_RDONLY | O_CLOEXEC);
++        if (fd >= 0) {
++            close(fd);
++            return true;
++        }
++        last_errno = errno;
++        if (last_errno != ENOENT || waited >= P5_NODE_TIMEOUT_MS) break;
++        usleep(P5_NODE_POLL_MS * 1000);
++    }
++    logmsg("p5 node %s did not appear: %s", path,
++           last_errno ? strerror(last_errno) : "timeout");
++    return false;
++}
++
++static bool add_live_p5(int fd, const char* p5_name, const char* p5_path,
++                        uint64_t start_bytes, uint64_t length_bytes) {
++    if (blkpg_op(fd, BLKPG_ADD_PARTITION, P5_PARTNO, start_bytes, length_bytes,
++                 p5_name) != 0) {
++        logmsg("BLKPG add failed: %s", strerror(errno));
++        return false;
++    }
++    logmsg("created live p5 partition");
++    return wait_for_p5_node(p5_path);
++}
++
++static bool zero_p5_header(const char* path) {
++    int fd = open(path, O_WRONLY | O_CLOEXEC);
++    if (fd < 0) {
++        logmsg("open %s for zeroing failed: %s", path, strerror(errno));
++        return false;
++    }
++
++    uint8_t zeros[P5_ZERO_CHUNK_BYTES];
++    memset(zeros, 0, sizeof(zeros));
++    uint64_t done = 0;
++    while (done < P5_ZERO_BYTES) {
++        const size_t left = P5_ZERO_BYTES - done;
++        const size_t chunk = left < sizeof(zeros) ? left : sizeof(zeros);
++        ssize_t n = pwrite(fd, zeros, chunk, (off_t)done);
++        if (n < 0 && errno == EINTR) continue;
++        if (n < 0) {
++            logmsg("zero p5 at %" PRIu64 " failed: %s", done, strerror(errno));
++            close(fd);
++            return false;
++        }
++        if (n == 0) {
++            logmsg("short write zeroing p5 at %" PRIu64, done);
++            close(fd);
++            return false;
++        }
++        done += (size_t)n;
++    }
++    if (fsync(fd) != 0) {
++        logmsg("fsync p5 (%s) failed: %s", path, strerror(errno));
++        close(fd);
++        return false;
++    }
++    if (close(fd) != 0) {
++        logmsg("close p5 (%s) failed: %s", path, strerror(errno));
++        return false;
++    }
++    logmsg("zeroed the first %d bytes of p5", P5_ZERO_BYTES);
++    return true;
++}
++
++static bool clear_firstboot_marker(int fd, struct disk_layout* layout) {
++    put_le32(layout->mbr + MBR_DISK_SIGNATURE_OFFSET, 0);
++    if (!write_sector(fd, MBR_SECTOR, layout->mbr)) return false;
++    if (fsync(fd) != 0) {
++        logmsg("failed to clear the first-boot marker: %s", strerror(errno));
++        return false;
++    }
++    logmsg("cleared the first-boot marker");
++    return true;
++}
++
++int main(int argc, char** argv) {
++    const char* disk = argc > 1 ? argv[1] : "/dev/block/mmcblk1";
++    const char* disk_slash = strrchr(disk, '/');
++    const char* disk_base = disk_slash != NULL ? disk_slash + 1 : disk;
++    if (*disk_base == '\0') {
++        logmsg("invalid disk path: %s", disk);
++        return 1;
++    }
++
++    char p5_name[64];
++    if (snprintf(p5_name, sizeof(p5_name), "%sp%d", disk_base, P5_PARTNO) >=
++        (int)sizeof(p5_name)) {
++        logmsg("disk name too long: %s", disk);
++        return 1;
++    }
++    char p5_path[128];
++    if (disk_slash != NULL) {
++        const size_t dir_len = (size_t)(disk_slash - disk);
++        if (snprintf(p5_path, sizeof(p5_path), "%.*s/%s", (int)dir_len, disk,
++                     p5_name) >= (int)sizeof(p5_path)) {
++            logmsg("p5 device path too long: %s%s", disk, p5_name);
++            return 1;
++        }
++    } else if (snprintf(p5_path, sizeof(p5_path), "/dev/block/%s", p5_name) >=
++               (int)sizeof(p5_path)) {
++        logmsg("p5 device path too long: %s", p5_name);
++        return 1;
++    }
++    logmsg("disk=%s p5=%s", disk, p5_path);
++
++    int fd = open(disk, O_RDWR | O_CLOEXEC);
++    if (fd < 0) {
++        logmsg("open %s failed: %s", disk, strerror(errno));
++        return 1;
++    }
++
++    int rc = 1;
++    struct disk_layout layout;
++    if (!read_layout(fd, disk, &layout)) goto out;
++
++    const uint64_t gap_sectors = (uint64_t)layout.userdata.start - layout.extended.start;
++    const uint64_t required_extended_size =
++            layout.disk_sectors - layout.extended.start;
++    if (required_extended_size <= gap_sectors + P5_MIN_SECTORS) {
++        logmsg("card too small for the project layout (%" PRIu64 " sectors)",
++               layout.disk_sectors);
++        goto out;
++    }
++    if (required_extended_size > MBR_MAX_SECTORS) {
++        logmsg("card size exceeds the 32-bit MBR partition limit");
++        goto out;
++    }
++    const uint64_t new_extended_size = required_extended_size;
++    const uint64_t new_p5_size = new_extended_size - gap_sectors;
++    const uint64_t expected_bytes = new_p5_size * (uint64_t)SECTOR_SIZE;
++
++    bool p5_present = false;
++    uint64_t live_bytes = 0;
++    if (!p5_size(p5_path, &p5_present, &live_bytes)) goto out;
++
++    const bool table_stale = new_extended_size != layout.extended.sectors ||
++                             new_p5_size != layout.userdata.sectors;
++    const bool live_size_stale = !p5_present || live_bytes != expected_bytes;
++    if (!table_stale && !layout.fresh_image && !live_size_stale) {
++        logmsg("p5 already fills the card; nothing to do");
++        rc = 0;
++        goto out;
++    }
++    if (!layout.fresh_image &&
++        (new_extended_size < layout.extended.sectors ||
++         new_p5_size < layout.userdata.sectors ||
++         (p5_present && live_bytes > expected_bytes))) {
++        logmsg("card layout is smaller than the existing partition; refusing to "
++               "shrink it (old p5 %" PRIu32 " sectors, new p5 %" PRIu64 " sectors)",
++               layout.userdata.sectors, new_p5_size);
++        goto out;
++    }
++
++    logmsg("card=%" PRIu64 " sectors; p4=%" PRIu32 "+%" PRIu32
++           " p5=%" PRIu32 "+%" PRIu32 " -> p5 size %" PRIu64,
++           layout.disk_sectors, layout.extended.start, layout.extended.sectors,
++           layout.userdata.start, layout.userdata.sectors, new_p5_size);
++
++    if (table_stale) {
++        if (!rewrite_table(fd, &layout, (uint32_t)new_extended_size,
++                           (uint32_t)new_p5_size)) {
++            goto out;
++        }
++    }
++
++    if (live_size_stale) {
++        const uint64_t start_bytes = (uint64_t)layout.userdata.start * SECTOR_SIZE;
++        const uint64_t length_bytes = expected_bytes;
++        /* Update the live kernel partition without a full BLKRRPART (p2/p3 are
++         * already open). The start sector is unchanged. If the slim image did
++         * not write the EBR, the kernel has not created p5 yet; add it with
++         * the new layout instead. */
++        if (p5_present) {
++            if (!resize_live(fd, p5_name, p5_path, start_bytes, length_bytes)) {
++                goto out;
++            }
++        } else {
++            if (!add_live_p5(fd, p5_name, p5_path, start_bytes, length_bytes)) {
++                goto out;
++            }
++        }
++    }
++
++    uint64_t after_bytes = 0;
++    bool still_present = false;
++    if (!p5_size(p5_path, &still_present, &after_bytes) || !still_present) {
++        logmsg("cannot read the live size of %s", p5_path);
++        goto out;
++    }
++    logmsg("p5 live size is now %" PRIu64 " bytes", after_bytes);
++    if (after_bytes != expected_bytes) {
++        logmsg("p5 live size %" PRIu64 " != expected %" PRIu64 "; keeping the "
++               "first-boot marker",
++               after_bytes, expected_bytes);
++        goto out;
++    }
++
++    /* On a freshly flashed slim image, destroy any old ext4 superblock even
++     * if the flashing tool skipped the zero blocks in the image. fs_mgr only
++     * checks the first 4 KiB to decide whether /data must be formatted. */
++    if (layout.fresh_image && !zero_p5_header(p5_path)) goto out;
++
++    /* The magic is cleared only after the live partition exists at the
++     * expected size and the fresh-image p5 header has been zeroed. If anything
++     * failed above, the next boot retries from the new MBR. */
++    if (layout.fresh_image && !clear_firstboot_marker(fd, &layout)) goto out;
++
++    logmsg(layout.fresh_image ? "p5 fills the card; fs_mgr will format /data"
++                              : "p5 fills the card");
++    rc = 0;
++out:
++    if (close(fd) != 0) {
++        logmsg("close %s failed: %s", disk, strerror(errno));
++        if (rc == 0) rc = 1;
++    }
++    return rc;
++}
+--- a/device/amlogic/g12-common/init/init.amlogic.rc
++++ b/device/amlogic/g12-common/init/init.amlogic.rc
+@@ -6,6 +6,7 @@
+ import /vendor/etc/init/hw/init.amlogic.sku.rc
+ import /vendor/etc/init/hw/init.amlogic.bluetooth.rc
+ import /vendor/etc/init/hw/seriallog.rc
++import /vendor/etc/init/hw/firstboot.rc
+ import /vendor/etc/init/hw/init.amlogic.target.rc
+ 
+ on early-init
+@@ -97,6 +98,8 @@
+     start resmanload
+ 
+ on late-fs
++    # Grow p5 to the real card size before fs_mgr formats/mounts /data.
++    exec_start firstboot_resize
+     # Mount RW partitions which need run fsck
+     mount_all --late
+ 
+--- a/device/amlogic/sepolicy/common/vendor/file_contexts
++++ b/device/amlogic/sepolicy/common/vendor/file_contexts
+@@ -53,6 +53,10 @@
+ /dev/block/mmcblk1p3                   u:object_r:super_block_device:s0
+ /dev/block/mmcblk1p5                   u:object_r:userdata_block_device:s0
+ 
++/dev/block/mmcblk1                     u:object_r:tfcard_block_device:s0
++
++/vendor/bin/firstboot_resize              u:object_r:firstboot_exec:s0
++
+ /dev/dtb                            u:object_r:dtb_block_device:s0
+ 
+ /dev/dm-[0-9]+                      u:object_r:dm_device:s0
+--- /dev/null
++++ b/device/amlogic/sepolicy/common/vendor/firstboot.te
+@@ -0,0 +1,31 @@
++type firstboot, domain;
++type firstboot_exec, exec_type, vendor_file_type, file_type;
++
++# The whole TF card, as opposed to the individual p1/p2/p3/p5 nodes.
++type tfcard_block_device, dev_type;
++
++# The service is started from init (exec_start runs in init's process, even
++# when the action is written in a vendor .rc) and is also safe to start from
++# the vendor_init subcontext.
++init_daemon_domain(firstboot)
++domain_auto_trans(vendor_init, firstboot_exec, firstboot)
++
++allow firstboot device:dir r_dir_perms;
++allow firstboot block_device:dir r_dir_perms;
++
++# Rewrite MBR/EBR and resize the live p5 partition (start sector unchanged).
++allow firstboot tfcard_block_device:blk_file rw_file_perms;
++allowxperm firstboot tfcard_block_device:blk_file ioctl {
++    BLKGETSIZE64
++    BLKPG
++};
++
++# Zero the p5 header on the first boot after flashing the slim image, then
++# verify the live size after BLKPG.
++allow firstboot userdata_block_device:blk_file rw_file_perms;
++allowxperm firstboot userdata_block_device:blk_file ioctl { BLKGETSIZE64 };
++
++allow firstboot self:capability sys_admin;
++
++# stdio_to_kmsg opens /dev/kmsg_debug for stdout/stderr.
++allow firstboot kmsg_debug_device:chr_file w_file_perms;

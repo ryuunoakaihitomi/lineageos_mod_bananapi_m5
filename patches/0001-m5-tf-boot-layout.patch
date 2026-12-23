@@ -1,0 +1,63 @@
+--- a/device/bananapi/m5/BoardConfig.mk
++++ b/device/bananapi/m5/BoardConfig.mk
+@@ -4,6 +4,9 @@
+ #
+ 
+ DEVICE_PATH := device/bananapi/m5
++
++## Boot device (must be set before the common include)
++TARGET_BOOTDEVICE := sdcard
+ 
+ ## Bootloader
+ TARGET_BOOTLOADER_BOARD_NAME := m5
+@@ -28,7 +31,11 @@
+ BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD := $(BOOT_KERNEL_MODULES)
+ 
+ ## Partitions
+-BOARD_SUPER_PARTITION_SIZE := 2084569088
++# Full MindTheGapps 17.0.0-arm (all optional apps) needs ~841 MiB of
++# product data plus future GMS updates. The 4 GiB super / 2.5 GiB product
++# leaves ~118 MiB super free and ~1.68 GiB product free after GApps.
++BOARD_SUPER_PARTITION_SIZE := 4294967296
++BOARD_PRODUCTIMAGE_PARTITION_SIZE := 2684354560
+ 
+ ## Properties
+ TARGET_SYSTEM_EXT_PROP += $(DEVICE_PATH)/system_ext.prop
+@@ -47,3 +54,18 @@
+ 
+ ## Include the proprietary BoardConfig makefile
+ include vendor/bananapi/m5/BoardConfigVendor.mk
++
++## Pure TF-card boot (MBR layout, no by-name, no AVB)
++BOARD_KERNEL_CMDLINE += androidboot.super_partition=mmcblk1p3
++
++# MBR layout has no vbmeta partition; disable AVB.
++BOARD_AVB_ENABLE := false
++WITH_AVB := false
++
++# MBR layout has no cache image. Keep the size so OTA blockimgdiff still
++# has a cache_size value; no cache.img target is produced without a fs type.
++BOARD_CACHEIMAGE_FILE_SYSTEM_TYPE :=
++
++# BOARD_PRODUCTIMAGE_PARTITION_SIZE and BOARD_PRODUCTIMAGE_PARTITION_RESERVED_SIZE
++# are mutually exclusive; the explicit 2.5 GiB partition size above wins.
++BOARD_PRODUCTIMAGE_PARTITION_RESERVED_SIZE :=
+--- a/device/bananapi/m5/build/tasks/factory.mk
++++ b/device/bananapi/m5/build/tasks/factory.mk
+@@ -4,6 +4,10 @@
+ #
+ 
+ ifneq ($(filter m5 m5_car m5_tab,$(TARGET_DEVICE)),)
++
++# Pure TF-card builds have no vbmeta partition and do not use the Amlogic
++# install/upgrade package. Skip factory packaging for sdcard builds.
++ifneq ($(TARGET_BOOTDEVICE),sdcard)
+ 
+ FACTORY_PATH := device/bananapi/m5/factory
+ VENDOR_PATH := vendor/bananapi/m5
+@@ -79,4 +83,5 @@
+ 
+ $(BUILT_TARGET_FILES_DIR): $(INSTALLED_RADIOIMAGE_TARGET)
+ 
++endif # TARGET_BOOTDEVICE != sdcard
+ endif

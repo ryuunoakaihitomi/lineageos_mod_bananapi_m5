@@ -1,0 +1,71 @@
+--- a/kernel/platform/kernel-5.15/vendor/amlogic/common_drivers/arch/arm64/boot/dts/amlogic/mesonsm1.dtsi
++++ b/kernel/platform/kernel-5.15/vendor/amlogic/common_drivers/arch/arm64/boot/dts/amlogic/mesonsm1.dtsi
+@@ -2972,8 +2972,8 @@
+ 			opp-hz = /bits/ 64 <666666666>;
+ 			opp-microvolt = <1150000>;
+ 		};
+-		opp-846000000 {
+-			opp-hz = /bits/ 64 <846000000>;
++		opp-800000000 {
++			opp-hz = /bits/ 64 <800000000>;
+ 			opp-microvolt = <1150000>;
+ 		};
+ 	};
+--- a/kernel/platform/kernel-5.15/vendor/amlogic/gpu-modules/bifrost/Makefile
++++ b/kernel/platform/kernel-5.15/vendor/amlogic/gpu-modules/bifrost/Makefile
+@@ -37,11 +37,11 @@
+ 
+ modules:
+ 	$(MAKE) -C $(KERNEL_SRC) M=$(M)/$(GPU_DRV_VERSION)/kernel/drivers/gpu/arm/midgard  \
+-	EXTRA_CFLAGS="-DCONFIG_MALI_PLATFORM_DEVICETREE -DCONFIG_MALI_MIDGARD_DVFS -DCONFIG_MALI_BACKEND=gpu -DCONFIG_MALI_GATOR_SUPPORT -DCONFIG_MALI_REAL_HW" \
++	EXTRA_CFLAGS="-DCONFIG_MALI_PLATFORM_DEVICETREE -DCONFIG_MALI_MIDGARD_DVFS -DCONFIG_MALI_DEVFREQ -DCONFIG_MALI_BACKEND=gpu -DCONFIG_MALI_GATOR_SUPPORT -DCONFIG_MALI_REAL_HW" \
+ 	EXTRA_CFLAGS+="-DCONFIG_MALI_DMA_BUF_MAP_ON_DEMAND=1 -DCONFIG_MALI_DMA_BUF_LEGACY_COMPAT=0 -DCONFIG_MALI_LOW_MEM=$(GPU_LOW_MEM) -DCONFIG_MALI_TRACE_POWER_GPU_WORK_PERIOD=1 -DCONFIG_LARGE_PAGE_SUPPORT=0" \
+ 	EXTRA_CFLAGS+="-Wno-error -Wno-pointer-sign -Wno-error=frame-larger-than= $(EXTRA_INCLUDE) $(KBUILD_CFLAGS_MODULE)" \
+ 	EXTRA_LDFLAGS+="--strip-debug" \
+-	CONFIG_MALI_MIDGARD=m CONFIG_MALI_PLATFORM_DEVICETREE=y CONFIG_MALI_MIDGARD_DVFS=y CONFIG_MALI_BACKEND=gpu CONFIG_MALI_GATOR_SUPPORT=y CONFIG_LARGE_PAGE_SUPPORT=0 CONFIG_MALI_PLATFORM_NAME="devicetree" \
++	CONFIG_MALI_MIDGARD=m CONFIG_MALI_PLATFORM_DEVICETREE=y CONFIG_MALI_MIDGARD_DVFS=y CONFIG_MALI_DEVFREQ=y CONFIG_MALI_BACKEND=gpu CONFIG_MALI_GATOR_SUPPORT=y CONFIG_LARGE_PAGE_SUPPORT=0 CONFIG_MALI_PLATFORM_NAME="devicetree" \
+ 	    CONFIG_MALI_REAL_HW=y CONFIG_MALI_TRACE_POWER_GPU_WORK_PERIOD=y \
+ 	    KBUILD_EXTRA_SYMBOLS=$(abspath $(out_dir)/../common_drivers/Module.symvers) \
+ 
+--- a/kernel/platform/kernel-5.15/vendor/amlogic/gpu-modules/bifrost/r47p0/kernel/drivers/gpu/arm/midgard/backend/gpu/mali_kbase_devfreq.c
++++ b/kernel/platform/kernel-5.15/vendor/amlogic/gpu-modules/bifrost/r47p0/kernel/drivers/gpu/arm/midgard/backend/gpu/mali_kbase_devfreq.c
+@@ -661,7 +661,7 @@
+ 	dp->get_cur_freq = kbase_devfreq_cur_freq;
+ 	dp->exit = kbase_devfreq_exit;
+ #ifdef CONFIG_AMLOGIC_MODIFY
+-	data.upthreshold = 30;
++	data.upthreshold = 45;
+ 	data.downdifferential = 5;
+ #endif
+ 
+--- a/kernel/platform/kernel-5.15/vendor/amlogic/gpu-modules/bifrost/r47p0/kernel/drivers/gpu/arm/midgard/platform/devicetree/mali_kbase_config_devicetree.c
++++ b/kernel/platform/kernel-5.15/vendor/amlogic/gpu-modules/bifrost/r47p0/kernel/drivers/gpu/arm/midgard/platform/devicetree/mali_kbase_config_devicetree.c
+@@ -59,14 +59,28 @@
+ 	return (coefficient * v2 * f_mhz) / 1000000; /* mW */
+ }
+ #endif
++#if defined(CONFIG_MALI_DEVFREQ) && (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0))
++static int t83x_get_real_power(struct devfreq *devfreq, u32 *power,
++			       unsigned long freq, unsigned long voltage)
++{
++	*power = (u32)(t83x_static_power(devfreq, voltage) +
++		       t83x_dynamic_power(devfreq, freq, voltage));
++	return 0;
++}
++#endif
++
+ #if (LINUX_VERSION_CODE < KERNEL_VERSION(4, 4, 16))
+ struct devfreq_cooling_ops t83x_model_ops = {
+ #else
+ struct devfreq_cooling_power t83x_model_ops = {
+ #endif
+ #ifdef CONFIG_MALI_DEVFREQ
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0))
++	.get_real_power = t83x_get_real_power,
++#else
+ 	.get_static_power = t83x_static_power,
+ 	.get_dynamic_power = t83x_dynamic_power,
++#endif
+ #endif
+ };
+ 

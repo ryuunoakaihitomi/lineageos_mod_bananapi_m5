@@ -1,0 +1,53 @@
+--- a/frameworks/native/libs/renderengine/skia/SkiaRenderEngine.cpp
++++ b/frameworks/native/libs/renderengine/skia/SkiaRenderEngine.cpp
+@@ -51,6 +51,7 @@
+ #include <SkString.h>
+ #include <SkSurface.h>
+ #include <SkTileMode.h>
++#include <android-base/properties.h>
+ #include <android-base/stringprintf.h>
+ #include <android/ipcrenderbuffer/RenderBufferHelpers.h>
+ #include <common/FlagManager.h>
+@@ -1372,8 +1373,14 @@
+ 
+         std::optional<skhdr::AdaptiveGlobalToneMap> agtm;
+         if (layer.source.buffer.buffer) {
++            // Older vendor gralloc mappers do not implement SMPTE 2094-50 metadata; querying it
++            // logs "Failed to get metadata. Mapper error: 7" for every client-composited layer.
++            static const bool kQuerySmpte2094_50 =
++                    android::base::GetIntProperty("ro.vendor.api_level", __ANDROID_API_FUTURE__) >=
++                    __ANDROID_API_U__;
+             std::optional<std::vector<uint8_t>> smpte2094_50;
+-            if (layer.source.buffer.buffer->getBuffer()->getSmpte2094_50(&smpte2094_50) == OK &&
++            if (kQuerySmpte2094_50 &&
++                layer.source.buffer.buffer->getBuffer()->getSmpte2094_50(&smpte2094_50) == OK &&
+                 smpte2094_50) {
+                 auto smpte2094_50Data =
+                         SkData::MakeWithoutCopy(smpte2094_50->data(), smpte2094_50->size());
+--- a/frameworks/native/services/surfaceflinger/Layer.cpp
++++ b/frameworks/native/services/surfaceflinger/Layer.cpp
+@@ -1326,15 +1326,22 @@
+     mBufferInfo.mDataspace = translateDataspace(mDrawingState.dataspace);
+     if (mBufferInfo.mBuffer != nullptr) {
+         auto& mapper = GraphicBufferMapper::get();
++        // Older vendor gralloc mappers do not implement the dataspace metadata API and their
++        // proprietary getMetadata() logs "Failed to get metadata. Mapper error: 7" for every new
++        // buffer. SurfaceFlinger already has the transaction dataspace in mBufferInfo.mDataspace,
++        // so only sync the optional buffer metadata when the vendor supports it.
++        static const bool kSyncDataspaceMetadata =
++                base::GetIntProperty("ro.vendor.api_level", __ANDROID_API_FUTURE__) >=
++                __ANDROID_API_U__;
+         // TODO: We should measure if it's faster to do a blind write if we're on newer api levels
+         // and don't need to possibly remaps buffers.
+         ui::Dataspace dataspace = ui::Dataspace::UNKNOWN;
+         status_t err = OK;
+-        {
++        if (kSyncDataspaceMetadata) {
+             SFTRACE_NAME("getDataspace");
+             err = mapper.getDataspace(mBufferInfo.mBuffer->getBuffer()->handle, &dataspace);
+         }
+-        if (err != OK || dataspace != mBufferInfo.mDataspace) {
++        if (kSyncDataspaceMetadata && (err != OK || dataspace != mBufferInfo.mDataspace)) {
+             {
+                 SFTRACE_NAME("setDataspace");
+                 err = mapper.setDataspace(mBufferInfo.mBuffer->getBuffer()->handle,

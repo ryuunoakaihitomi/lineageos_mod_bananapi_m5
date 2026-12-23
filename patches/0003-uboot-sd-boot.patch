@@ -1,0 +1,97 @@
+--- a/hardware/amlogic/u-boot/Makefile
++++ b/hardware/amlogic/u-boot/Makefile
+@@ -630,6 +630,7 @@
+ KBUILD_AFLAGS += $(KAFLAGS)
+ KBUILD_CFLAGS += $(KCFLAGS)
+ KBUILD_CFLAGS += -Werror
++KBUILD_CFLAGS += -Wno-error
+ 
+ # Use UBOOTINCLUDE when you must reference the include/ directory.
+ # Needed to be compatible with the O= option
+--- a/hardware/amlogic/u-boot/arch/arm/cpu/armv8/g12a/firmware/acs/Makefile
++++ b/hardware/amlogic/u-boot/arch/arm/cpu/armv8/g12a/firmware/acs/Makefile
+@@ -188,6 +188,7 @@
+ CFLAGS			+= 	-Wno-unused
+ 
+ LDFLAGS			+=	--fatal-warnings -O1
++LDFLAGS			+=	--no-fatal-warnings
+ LDFLAGS			+=	--gc-sections
+ 
+ CC			:=	${CROSS_COMPILE}gcc
+--- a/hardware/amlogic/u-boot/board/amlogic/configs/sm1_bananapim5_v1.h
++++ b/hardware/amlogic/u-boot/board/amlogic/configs/sm1_bananapim5_v1.h
+@@ -433,21 +433,47 @@
+ 			"run update;" \
+ 			"fi;fi;" \
+ 		"fi;\0" \
+-
++            "sdboot_normal="\
++            "fatload mmc 0:1 ${loadaddr} boot.img; "\
++            "fatload mmc 0:1 ${dtb_mem_addr} dtb.img; "\
++            "setenv bootargs ${bootargs} ${fs_type}; "\
++            "setenv avb2 0; "\
++            "if bootm ${loadaddr}; then echo normal boot; else echo normal boot failed; run sdboot_recovery; fi;"\
++            "\0"\
++        "sdboot_recovery="\
++            "fatload mmc 0:1 ${loadaddr} recovery.img; "\
++            "fatload mmc 0:1 ${dtb_mem_addr} dtb.img; "\
++            "setenv bootargs ${bootargs} ${fs_type}; "\
++            "setenv bootargs ${bootargs} console=ttyS0,115200n8; "\
++            "setenv avb2 0; "\
++            "bootm ${loadaddr};"\
++            "\0"\
++        "sdboot="\
++            "if fatload mmc 0:1 ${loadaddr} boot_ok; then "\
++                "echo boot_ok: normal; run sdboot_normal; "\
++            "else "\
++                "if fatload mmc 0:1 ${loadaddr} boot_try; then "\
++                    "if fatload mmc 0:1 ${loadaddr} boot_fail; then "\
++                        "echo boot_try+boot_fail: recovery; run sdboot_recovery; "\
++                    "else "\
++                        "mw.b ${loadaddr} 0x31; "\
++                        "fatwrite mmc 0:1 ${loadaddr} boot_fail 1; "\
++                        "echo boot_try: normal attempt; run sdboot_normal; "\
++                    "fi; "\
++                "else "\
++                    "echo no flags: recovery; run sdboot_recovery; "\
++                "fi; "\
++            "fi;"\
++            "\0"\
++            "sdboot_args="\
++            "setenv bootargs rootfstype=ramfs outputmode=1080p60hz vout=1080p60hz,disable hdmimode=1080p60hz hdmi_read_edid=1 frac_rate_policy=1 hdr_policy=1; "\
++            "setenv bootconfig androidboot.hardware=amlogic androidboot.selinux=enforcing androidboot.firstboot=1 androidboot.bootloader=01.01.unknown androidboot.serialno=1234567892;"\
++            "\0"\
+ 
+ #define CONFIG_PREBOOT  \
+-            "run factory_reset_poweroff_protect;"\
+-            "run upgrade_check;"\
+-            "run upgrade_adc_key;"\
+-            "run wifi_module_power;"\
+-            "run init_display;"\
+-            "run wifi_module_check;"\
+-            "run storeargs;"\
+-            "run upgrade_key;" \
+-            "bcb uboot-command;"\
+-            "run switch_bootmode;"
+-
+-#define CONFIG_BOOTCOMMAND "run storeboot"
++            "run sdboot_args;"
++
++#define CONFIG_BOOTCOMMAND "run sdboot"
+ 
+ //#define CONFIG_ENV_IS_NOWHERE  1
+ #define CONFIG_ENV_SIZE   (64*1024)
+--- a/hardware/amlogic/u-boot/drivers/mmc/aml_sd_emmc.c
++++ b/hardware/amlogic/u-boot/drivers/mmc/aml_sd_emmc.c
+@@ -1112,6 +1112,11 @@
+ #endif
+ 	cfg->f_min = 400000;
+ 	cfg->f_max = 40000000;
++	/* BPI-M5: the SD slot is unreliable at 40 MHz (CRC/read errors).
++	 * Run the SD card (SDIO Port B) at 24 MHz; eMMC stays at 40 MHz.
++	 */
++	if (aml_priv->sd_emmc_port == SDIO_PORT_B)
++		cfg->f_max = 24000000;
+ 	/**
+ 	 * For blank emmc, part-type should be unknown.
+ 	 * But fastboot will not happy about this when

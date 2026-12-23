@@ -1,0 +1,44 @@
+--- a/device/amlogic/common/resource-overlay/SettingsProviderTablet/res/values/defaults.xml
++++ b/device/amlogic/common/resource-overlay/SettingsProviderTablet/res/values/defaults.xml
+@@ -4,5 +4,5 @@
+      SPDX-License-Identifier: Apache-2.0
+ -->
+ <resources>
+-    <bool name="def_stay_on_while_plugged_in">true</bool>
++    <bool name="def_stay_on_while_plugged_in">false</bool>
+ </resources>
+--- a/frameworks/base/services/core/java/com/android/server/power/PowerManagerService.java
++++ b/frameworks/base/services/core/java/com/android/server/power/PowerManagerService.java
+@@ -3371,7 +3371,7 @@
+     private void updateUserActivitySummaryLocked(long now, int dirty) {
+         // Update the status of the user activity timeout timer.
+         if ((dirty & (DIRTY_DISPLAY_GROUP_WAKEFULNESS | DIRTY_WAKE_LOCKS | DIRTY_USER_ACTIVITY
+-                | DIRTY_WAKEFULNESS | DIRTY_SETTINGS | DIRTY_ATTENTIVE)) == 0) {
++                | DIRTY_WAKEFULNESS | DIRTY_SETTINGS | DIRTY_ATTENTIVE | DIRTY_STAY_ON)) == 0) {
+             return;
+         }
+         mHandler.removeMessages(MSG_USER_ACTIVITY_TIMEOUT);
+@@ -3550,6 +3550,14 @@
+                     groupNextTimeout = -1;
+                 }
+ 
++                if (mStayOn) {
++                    // Developer options "Stay awake": keep the screen bright while
++                    // plugged in instead of only preventing sleep (the display policy
++                    // would otherwise drop to POLICY_DIM when the timeout expires).
++                    groupUserActivitySummary = USER_ACTIVITY_SCREEN_BRIGHT;
++                    groupNextTimeout = -1;
++                }
++
+                 hasUserActivitySummary |= groupUserActivitySummary != 0;
+ 
+                 if (nextTimeout == -1) {
+@@ -4214,7 +4222,7 @@
+         if ((dirty & (DIRTY_WAKE_LOCKS | DIRTY_USER_ACTIVITY | DIRTY_WAKEFULNESS
+                 | DIRTY_ACTUAL_DISPLAY_POWER_STATE_UPDATED | DIRTY_BOOT_COMPLETED
+                 | DIRTY_SETTINGS | DIRTY_SCREEN_BRIGHTNESS_BOOST
+-                | DIRTY_QUIESCENT | DIRTY_DISPLAY_GROUP_WAKEFULNESS)) != 0) {
++                | DIRTY_QUIESCENT | DIRTY_DISPLAY_GROUP_WAKEFULNESS | DIRTY_STAY_ON)) != 0) {
+             if ((dirty & DIRTY_QUIESCENT) != 0) {
+                 if (areAllPowerGroupsReadyLocked()) {
+                     sQuiescent = false;

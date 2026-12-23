@@ -1,0 +1,338 @@
+--- a/device/bananapi/m5_tab/device.mk
++++ b/device/bananapi/m5_tab/device.mk
+@@ -9,4 +9,8 @@
+ WITH_GMS_COMMS_SUITE := false
+ endif
+ 
++## Preinstalled terminal
++PRODUCT_PACKAGES += \
++    TermOnePlus
++
+ $(call inherit-product, device/bananapi/m5/device.mk)
+--- /dev/null
++++ b/packages/apps/TermOnePlus/Android.bp
+@@ -0,0 +1,168 @@
++//
++// Copyright (C) 2026 The LineageOS Project
++// SPDX-License-Identifier: Apache-2.0
++//
++
++package {
++    default_applicable_licenses: ["Android-Apache-2.0"],
++}
++
++cc_defaults {
++    name: "TermOnePlus-native-defaults",
++    sdk_version: "23",
++    min_sdk_version: "23",
++    product_specific: true,
++    stl: "none",
++    cflags: [
++        "-U_FORTIFY_SOURCE",
++    ],
++}
++
++cc_library_shared {
++    name: "libterm-system",
++    defaults: ["TermOnePlus-native-defaults"],
++    srcs: [
++        "libtermexec/src/main/cpp/compat.c",
++        "libtermexec/src/main/cpp/grantpt.c",
++        "libtermexec/src/main/cpp/process.c",
++        "libtermexec/src/main/cpp/registration.c",
++        "libtermexec/src/main/cpp/termio.c",
++    ],
++    local_include_dirs: ["libtermexec/src/main/cpp"],
++    header_libs: ["jni_headers"],
++    shared_libs: ["liblog"],
++}
++
++cc_library_shared {
++    name: "libappwrap",
++    defaults: ["TermOnePlus-native-defaults"],
++    srcs: [
++        "term/src/main/jni/atomicio.c",
++        "term/src/main/jni/socket.c",
++        "term/src/main/jni/t1p-wrap.c",
++    ],
++    local_include_dirs: ["term/src/main/jni"],
++    cflags: [
++        "-DPACKAGE_NAME=\"com.termoneplus\"",
++    ],
++}
++
++cc_binary {
++    name: "libexec-t1plus",
++    defaults: ["TermOnePlus-native-defaults"],
++    stem: "libexec-t1plus",
++    suffix: ".so",
++    srcs: [
++        "term/src/main/jni/appcmd.c",
++        "term/src/main/jni/atomicio.c",
++        "term/src/main/jni/socket.c",
++    ],
++    local_include_dirs: ["term/src/main/jni"],
++    cflags: [
++        "-DPACKAGE_NAME=\"com.termoneplus\"",
++        "-fPIC",
++    ],
++}
++
++cc_binary {
++    name: "libcmd-t1plus",
++    defaults: ["TermOnePlus-native-defaults"],
++    stem: "libcmd-t1plus",
++    suffix: ".so",
++    srcs: [
++        "term/src/main/jni/atomicio.c",
++        "term/src/main/jni/cmdexec.c",
++        "term/src/main/jni/socket.c",
++    ],
++    local_include_dirs: ["term/src/main/jni"],
++    cflags: [
++        "-DPACKAGE_NAME=\"com.termoneplus\"",
++        "-fPIC",
++    ],
++}
++
++android_library {
++    name: "TermOnePlus-emulatorview",
++    srcs: ["emulatorview/src/main/java/**/*.java"],
++    resource_dirs: ["emulatorview/src/main/res"],
++    manifest: "emulatorview/src/main/AndroidManifest.xml",
++    sdk_version: "36",
++    min_sdk_version: "23",
++    static_libs: [
++        "androidx.annotation_annotation",
++    ],
++}
++
++android_library {
++    name: "TermOnePlus-libtermexec",
++    srcs: [
++        "libtermexec/src/main/java/**/*.java",
++        "libtermexec/src/main/aidl/**/*.aidl",
++    ],
++    aidl: {
++        local_include_dirs: ["libtermexec/src/main/aidl"],
++    },
++    manifest: "libtermexec/src/main/AndroidManifest.xml",
++    sdk_version: "36",
++    min_sdk_version: "23",
++    static_libs: [
++        "androidx.annotation_annotation",
++    ],
++}
++
++android_app {
++    name: "TermOnePlus",
++    srcs: [
++        "term/src/main/java/**/*.java",
++        "term/src/full/java/**/*.java",
++        "term/src/main/aidl/**/*.aidl",
++    ],
++    aidl: {
++        local_include_dirs: ["term/src/main/aidl"],
++    },
++    resource_dirs: ["term/src/main/res"],
++    asset_dirs: ["term/src/main/assets"],
++    manifest: "term/src/main/AndroidManifest.xml",
++    static_libs: [
++        "TermOnePlus-emulatorview",
++        "TermOnePlus-libtermexec",
++        "androidx.activity_activity",
++        "androidx.annotation_annotation",
++        "androidx.appcompat_appcompat",
++        "androidx.core_core",
++        "androidx.drawerlayout_drawerlayout",
++        "androidx.fragment_fragment",
++        "androidx.preference_preference",
++        "androidx.recyclerview_recyclerview",
++        "com.google.android.material_material",
++    ],
++    jni_libs: [
++        "libterm-system",
++        "libappwrap",
++        "libexec-t1plus",
++        "libcmd-t1plus",
++    ],
++    sdk_version: "36",
++    min_sdk_version: "23",
++    product_specific: true,
++    aaptflags: [
++        "--version-name",
++        "5.7.1/X",
++        "--version-code",
++        "571",
++    ],
++    required: [
++        "preinstalled-packages-com.termoneplus",
++    ],
++    optimize: {
++        enabled: false,
++    },
++}
++
++prebuilt_etc {
++    name: "preinstalled-packages-com.termoneplus",
++    product_specific: true,
++    sub_dir: "sysconfig",
++    src: "preinstalled-packages-com.termoneplus.xml",
++    filename_from_src: true,
++}
+--- a/packages/apps/TermOnePlus/emulatorview/src/main/AndroidManifest.xml
++++ b/packages/apps/TermOnePlus/emulatorview/src/main/AndroidManifest.xml
+@@ -1,3 +1,4 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<manifest>
++<manifest xmlns:android="http://schemas.android.com/apk/res/android"
++    package="jackpal.androidterm.emulatorview">
+ </manifest>
+--- a/packages/apps/TermOnePlus/libtermexec/src/main/AndroidManifest.xml
++++ b/packages/apps/TermOnePlus/libtermexec/src/main/AndroidManifest.xml
+@@ -1,3 +1,4 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<manifest>
++<manifest xmlns:android="http://schemas.android.com/apk/res/android"
++    package="jackpal.androidterm.libtermexec">
+ </manifest>
+--- /dev/null
++++ b/packages/apps/TermOnePlus/preinstalled-packages-com.termoneplus.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<config>
++    <install-in-user-type package="com.termoneplus">
++        <install-in user-type="FULL" />
++        <install-in user-type="PROFILE" />
++        <do-not-install-in user-type="android.os.usertype.profile.CLONE" />
++        <do-not-install-in user-type="android.os.usertype.profile.PRIVATE" />
++    </install-in-user-type>
++</config>
+--- a/packages/apps/TermOnePlus/term/src/main/AndroidManifest.xml
++++ b/packages/apps/TermOnePlus/term/src/main/AndroidManifest.xml
+@@ -2,8 +2,9 @@
+ <manifest
+     xmlns:android="http://schemas.android.com/apk/res/android"
+     xmlns:tools="http://schemas.android.com/tools"
++    package="com.termoneplus"
+     android:installLocation="auto"
+-    android:sharedUserId="${applicationId}"
++    android:sharedUserId="com.termoneplus"
+     android:sharedUserMaxSdkVersion="32">
+ 
+     <uses-feature
+@@ -27,6 +28,9 @@
+     <uses-permission android:name="android.permission.WAKE_LOCK"/>
+     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
++    <uses-permission
++        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
++        tools:ignore="ScopedStorage"/>
+ 
+     <!-- development/system permissions, sample:
+     $ adb shell pm grant com.termoneplus android.permission.DUMP
+@@ -38,14 +42,14 @@
+     </uses-permission>
+ 
+     <permission
+-        android:name="${applicationId}.permission.RUN_SCRIPT"
++        android:name="com.termoneplus.permission.RUN_SCRIPT"
+         android:description="@string/permdesc_run_script"
+         android:label="@string/perm_run_script"
+-        android:permissionGroup="${applicationId}.permission-group.TERMINAL"
++        android:permissionGroup="com.termoneplus.permission-group.TERMINAL"
+         android:protectionLevel="dangerous"/>
+ 
+     <permission-group
+-        android:name="${applicationId}.permission-group.TERMINAL"
++        android:name="com.termoneplus.permission-group.TERMINAL"
+         android:description="@string/permdesc_grp_term"
+         android:label="@string/perm_grp_term"/>
+ 
+@@ -53,6 +57,7 @@
+         android:name=".Application"
+         android:allowBackup="false"
+         android:dataExtractionRules="@xml/data_extraction_rules"
++        android:extractNativeLibs="true"
+         android:fullBackupContent="false"
+         android:hardwareAccelerated="true"
+         android:icon="@mipmap/ic_launcher"
+@@ -81,7 +86,7 @@
+             android:excludeFromRecents="true"
+             android:exported="true">
+             <intent-filter>
+-                <action android:name="${applicationId}.OPEN_NEW_WINDOW"/>
++                <action android:name="com.termoneplus.OPEN_NEW_WINDOW"/>
+ 
+                 <category android:name="android.intent.category.DEFAULT"/>
+             </intent-filter>
+@@ -105,9 +110,9 @@
+             android:name="jackpal.androidterm.RunScript"
+             android:excludeFromRecents="true"
+             android:exported="true"
+-            android:permission="${applicationId}.permission.RUN_SCRIPT">
+-            <intent-filter>
+-                <action android:name="${applicationId}.RUN_SCRIPT"/>
++            android:permission="com.termoneplus.permission.RUN_SCRIPT">
++            <intent-filter>
++                <action android:name="com.termoneplus.RUN_SCRIPT"/>
+ 
+                 <category android:name="android.intent.category.DEFAULT"/>
+             </intent-filter>
+@@ -117,7 +122,7 @@
+             android:excludeFromRecents="true"
+             android:exported="true">
+             <intent-filter>
+-                <action android:name="${applicationId}.RUN_SHORTCUT"/>
++                <action android:name="com.termoneplus.RUN_SHORTCUT"/>
+ 
+                 <category android:name="android.intent.category.DEFAULT"/>
+             </intent-filter>
+@@ -127,7 +132,7 @@
+             android:excludeFromRecents="true"
+             android:exported="false">
+             <intent-filter>
+-                <action android:name="${applicationId}.OPEN_NEW_WINDOW"/>
++                <action android:name="com.termoneplus.OPEN_NEW_WINDOW"/>
+ 
+                 <category android:name="android.intent.category.DEFAULT"/>
+             </intent-filter>
+@@ -262,10 +267,10 @@
+             <data android:scheme="mailto"/>
+         </intent>
+ 
+-        <package android:name="com.termoneplus.securebox${applicationIdSuffix}">
++        <package android:name="com.termoneplus.securebox">
+             <!-- command provider -->
+         </package>
+-        <package android:name="com.termoneplus.sample.addon${applicationIdSuffix}">
++        <package android:name="com.termoneplus.sample.addon">
+             <!-- command provider -->
+         </package>
+     </queries>
+--- /dev/null
++++ b/packages/apps/TermOnePlus/term/src/main/java/com/termoneplus/BuildConfig.java
+@@ -0,0 +1,19 @@
++/*
++ * Copyright (C) 2026 The LineageOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.termoneplus;
++
++// Gradle generates BuildConfig; Soong does not, so provide the fields used by
++// the TermOne Plus sources.
++public final class BuildConfig {
++    public static final String APPLICATION_ID = "com.termoneplus";
++    public static final String APPLICATION_ID_SUFFIX = "";
++    public static final String VERSION_NAME = "5.7.1/X";
++    public static final int VERSION_CODE = 571;
++    public static final boolean DEBUG = false;
++
++    private BuildConfig() {
++    }
++}

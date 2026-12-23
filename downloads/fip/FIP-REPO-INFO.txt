@@ -1,0 +1,8 @@
+repo: https://github.com/Stricted/deadpool_u-boot.git
+branch: aml-fip
+source_commit: fb9edf8d14470dc7c9fef52212c568948fbb524b
+mirror_commit: 0ace19f74b6ea46833e754e662c97520d79ddd65
+backup: deadpool_u-boot/ (checked-out git repo with .git, branch aml-fip, sparse mirror of required g12a paths + full fip/ directory)
+required_paths: bl2/bin/g12a, bl30/bin/g12a, bl31/bl31_1.3/bin/g12a, fip/
+archive: deadpool_u-boot-aml-fip-fb9edf8d.tar.gz
+sha256: e547f441dcbda7126ba9e0724dd5c4ac986d8ecc1e91a438710be3bd1633cc34

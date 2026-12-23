@@ -1,0 +1,174 @@
+--- a/bootable/recovery/recovery_utils/roots.cpp
++++ b/bootable/recovery/recovery_utils/roots.cpp
+@@ -184,6 +184,24 @@
+   return WEXITSTATUS(status);
+ }
+ 
++static void resize_logical_ext4_partitions(Fstab* fstab) {
++  for (auto& entry : *fstab) {
++    if (!entry.fs_mgr_flags.logical || entry.fs_type != "ext4") continue;
++    if (!fs_mgr_update_logical_partition(&entry)) {
++      LOG(ERROR) << "Could not resolve logical partition " << entry.mount_point;
++      continue;
++    }
++    uint64_t fs_bytes = 0;
++    uint64_t device_bytes = 0;
++    if (!fs_mgr_get_ext4_and_device_sizes(entry.blk_device, &fs_bytes, &device_bytes)) continue;
++    if (fs_bytes >= device_bytes) continue;
++    LOG(INFO) << "Growing ext4 filesystem for " << entry.mount_point << " ("
++              << entry.blk_device << ") from " << fs_bytes << " to " << device_bytes
++              << " bytes";
++    exec_cmd({"/system/bin/resize2fs", entry.blk_device});
++  }
++}
++
+ static int64_t get_file_size(int fd, uint64_t reserve_len) {
+   struct stat buf;
+   int ret = fstat(fd, &buf);
+@@ -498,14 +516,16 @@
+ }
+ 
+ void map_logical_partitions() {
+-  if (android::base::GetBoolProperty("ro.boot.dynamic_partitions", false) &&
+-      !logical_partitions_mapped()) {
+-    const std::string super_device = GetSuperDevicePath();
+-    if (!android::fs_mgr::CreateLogicalPartitions(super_device)) {
+-      LOG(ERROR) << "Failed to map logical partitions";
+-    } else {
++  if (android::base::GetBoolProperty("ro.boot.dynamic_partitions", false)) {
++    if (!logical_partitions_mapped()) {
++      const std::string super_device = GetSuperDevicePath();
++      if (!android::fs_mgr::CreateLogicalPartitions(super_device)) {
++        LOG(ERROR) << "Failed to map logical partitions";
++        return;
++      }
+       logical_partitions_auto_mapped = true;
+     }
++    resize_logical_ext4_partitions(&fstab);
+   }
+ }
+ 
+--- a/device/amlogic/g12-common/g12.mk
++++ b/device/amlogic/g12-common/g12.mk
+@@ -95,7 +95,8 @@
+     seriallog.rc \
+     seriallog.sh \
+     firstboot.rc \
+-    firstboot_resize
++    firstboot_resize \
++    resize2fs_ramdisk
+ 
+ ## Partitions
+ PRODUCT_USE_DYNAMIC_PARTITIONS := true
+--- a/system/core/init/first_stage_mount.cpp
++++ b/system/core/init/first_stage_mount.cpp
+@@ -68,7 +68,9 @@
+ namespace android {
+ namespace init {
+ 
+-// Static Functions
++static constexpr char kRamdiskResize2fs[] = "/system/bin/resize2fs";
++
++// Static functions
+ // ----------------
+ 
+ static bool IsStandaloneImageRollback(const AvbHandle& builtin_vbmeta,
+@@ -345,6 +347,42 @@
+ }
+ 
+ bool FirstStageMount::MountPartitions() {
++    // The slim super image ships ext4 logical partitions shrunk to their
++    // minimum size (their free tails are placed after all super data). Grow
++    // them back to the full dm-linear device size before the first mount, while
++    // the ramdisk's static resize2fs is still reachable at /system/bin.
++    for (auto& entry : fstab_) {
++        if (!entry.fs_mgr_flags.logical || entry.fs_type != "ext4") continue;
++        if (!fs_mgr_update_logical_partition(&entry)) {
++            LOG(ERROR) << "Could not resolve logical partition " << entry.mount_point;
++            continue;
++        }
++        if (!block_dev_init_.InitDmDevice(entry.blk_device)) {
++            LOG(ERROR) << "Could not initialize dm device " << entry.blk_device;
++            continue;
++        }
++        uint64_t fs_bytes = 0;
++        uint64_t device_bytes = 0;
++        if (!fs_mgr_get_ext4_and_device_sizes(entry.blk_device, &fs_bytes, &device_bytes)) {
++            continue;
++        }
++        if (fs_bytes >= device_bytes) continue;
++        if (access(kRamdiskResize2fs, X_OK) != 0) {
++            LOG(ERROR) << "Cannot resize " << entry.mount_point << ": " << kRamdiskResize2fs
++                       << " is unavailable";
++            continue;
++        }
++        LOG(INFO) << "Growing ext4 filesystem for " << entry.mount_point << " ("
++                  << entry.blk_device << ") from " << fs_bytes << " to " << device_bytes
++                  << " bytes";
++        char* const args[] = {const_cast<char*>(kRamdiskResize2fs),
++                              const_cast<char*>(entry.blk_device.c_str()), nullptr};
++        const int rc = ForkExecveAndWaitForCompletion(args[0], args);
++        if (rc != 0) {
++            LOG(ERROR) << "resize2fs failed for " << entry.mount_point << " (rc=" << rc << ")";
++        }
++    }
++
+     if (!TrySwitchSystemAsRoot()) return false;
+ 
+     if (IsMicrodroid() && android::virtualization::IsOpenDiceChangesFlagEnabled()) {
+--- a/system/fs/fs_mgr/fs_mgr.cpp
++++ b/system/fs/fs_mgr/fs_mgr.cpp
+@@ -420,6 +420,39 @@
+     return true;
+ }
+ 
++bool fs_mgr_get_ext4_and_device_sizes(const std::string& blk_device, uint64_t* fs_bytes,
++                                      uint64_t* device_bytes) {
++    android::base::ErrnoRestorer restore;
++    android::base::unique_fd fd(TEMP_FAILURE_RETRY(open(blk_device.c_str(), O_RDONLY | O_CLOEXEC)));
++    if (fd < 0) {
++        PERROR << "Failed to open '" << blk_device << "'";
++        return false;
++    }
++    constexpr off_t kExt4SuperblockOffset = 1024;
++    constexpr uint64_t kExt4BaseBlockSize = 1024;  // ext4 block size = 1024 << s_log_block_size
++    constexpr uint32_t kExt4MaxLogBlockSize = 6;   // 64 KiB max block size
++    ext4_super_block sb;
++    if (TEMP_FAILURE_RETRY(pread(fd, &sb, sizeof(sb), kExt4SuperblockOffset)) != sizeof(sb)) {
++        PERROR << "Failed to read ext4 superblock from '" << blk_device << "'";
++        return false;
++    }
++    if (!is_ext4_superblock_valid(&sb)) return false;
++    const uint32_t log_block_size = le32_to_cpu(sb.s_log_block_size);
++    if (log_block_size > kExt4MaxLogBlockSize) return false;
++    uint64_t size = 0;
++    if (ioctl(fd, BLKGETSIZE64, &size) != 0) {
++        PERROR << "BLKGETSIZE64 failed for '" << blk_device << "'";
++        return false;
++    }
++    const uint64_t blocks =
++            (le32_to_cpu(sb.s_feature_incompat) & EXT4_FEATURE_INCOMPAT_64BIT) != 0
++                    ? ext4_blocks_count(&sb)
++                    : le32_to_cpu(sb.s_blocks_count_lo);
++    *fs_bytes = blocks * (kExt4BaseBlockSize << log_block_size);
++    *device_bytes = size;
++    return true;
++}
++
+ // Some system images do not have tune2fs for licensing reasons.
+ // Detect these and skip running it.
+ static bool tune2fs_available(void) {
+--- a/system/fs/fs_mgr/include/fs_mgr.h
++++ b/system/fs/fs_mgr/include/fs_mgr.h
+@@ -110,6 +110,11 @@
+ // Check if the block device has ext4 filesystem
+ bool fs_mgr_is_ext4(const std::string& blk_device);
+ 
++// Get the ext4 filesystem size and the block device size. Returns false for
++// non-ext4 filesystems or if the superblock/device size cannot be read.
++bool fs_mgr_get_ext4_and_device_sizes(const std::string& blk_device, uint64_t* fs_bytes,
++                                      uint64_t* device_bytes);
++
+ // Check if the block device has f2fs filesystem
+ bool fs_mgr_is_f2fs(const std::string& blk_device);
+ 

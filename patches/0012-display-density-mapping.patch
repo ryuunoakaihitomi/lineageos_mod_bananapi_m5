@@ -1,0 +1,32 @@
+--- /dev/null
++++ b/device/bananapi/m5/configs/displayconfig/default.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<displayConfiguration>
++    <name>BPI-M5 HDMI</name>
++    <densityMapping>
++        <density>
++            <width>1920</width>
++            <height>1080</height>
++            <density>240</density>
++        </density>
++        <density>
++            <width>3840</width>
++            <height>2160</height>
++            <density>480</density>
++        </density>
++    </densityMapping>
++</displayConfiguration>
+--- a/device/bananapi/m5/device.mk
++++ b/device/bananapi/m5/device.mk
+@@ -6,6 +6,10 @@
+ ## Bluetooth
+ BOARD_HAVE_BLUETOOTH_RTK_TV := true
+ include hardware/realtek/rtkbt/rtkbt.mk
++
++## Display
++PRODUCT_COPY_FILES += \
++    $(LOCAL_PATH)/configs/displayconfig/default.xml:$(TARGET_COPY_OUT_VENDOR)/etc/displayconfig/default.xml
+ 
+ ## Factory
+ PRODUCT_HOST_PACKAGES += \

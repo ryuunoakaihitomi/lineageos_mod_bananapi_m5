@@ -1,0 +1,25 @@
+--- a/bootable/recovery/recovery_main.cpp
++++ b/bootable/recovery/recovery_main.cpp
+@@ -205,6 +205,10 @@
+   if (ensure_path_mounted("/data") == 0) {
+     if (access(adb_keys_root, F_OK) != 0) {
+       if (access(adb_keys_data, R_OK) == 0) {
++        // /adb_keys may be a dangling symlink to /product/etc/security/adb_keys.
++        // Remove it first; otherwise fs::copy_file() follows the link into the
++        // read-only product partition and the user's key is never installed.
++        unlink(adb_keys_root);
+         std::error_code ec;  // to invoke the overloaded copy_file() that won't throw.
+         if (!fs::copy_file(adb_keys_data, adb_keys_root, ec)) {
+           PLOG(ERROR) << "Failed to copy adb keys";
+@@ -497,9 +501,8 @@
+     device->RemoveMenuItemForAction(Device::ENTER_RESCUE);
+   }
+ 
+-  if (get_build_type() != "userdebug") {
+-    device->RemoveMenuItemForAction(Device::ENABLE_ADB);
+-  }
++  // Recovery installs /adb_keys automatically; do not offer the auth-bypass menu item.
++  device->RemoveMenuItemForAction(Device::ENABLE_ADB);
+ 
+   if (get_build_type() == "user") {
+     device->RemoveMenuItemForAction(Device::WIPE_SYSTEM);

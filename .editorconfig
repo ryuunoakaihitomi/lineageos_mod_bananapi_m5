@@ -1,0 +1,28 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.{patch,diff}]
+trim_trailing_whitespace = false
+
+# Generated manifest files and bare git metadata keep their original whitespace.
+[manifests/**]
+trim_trailing_whitespace = false
+
+[*.{sh,py}]
+indent_style = space
+indent_size = 4
+
+[*.{xml,json,yml,yaml}]
+indent_style = space
+indent_size = 2
+
+[Makefile*]
+indent_style = tab

@@ -1,0 +1,84 @@
+--- a/device/amlogic/g12-common/BoardConfigCommon.mk
++++ b/device/amlogic/g12-common/BoardConfigCommon.mk
+@@ -21,6 +21,7 @@
+   BOARD_KERNEL_CMDLINE += androidboot.boot_devices=ffe07000.emmc
+ endif
+ 
++WITH_CONSOLE ?= true
+ ifeq ($(WITH_CONSOLE),true)
+   BOARD_KERNEL_CMDLINE += console=ttyS0,115200 no_console_suspend ignore_loglevel
+   BOARD_KERNEL_CMDLINE += earlycon=aml_uart,0xff803000
+--- a/device/amlogic/g12-common/g12.mk
++++ b/device/amlogic/g12-common/g12.mk
+@@ -91,7 +91,9 @@
+     init.amlogic.media.rc \
+     init.amlogic.usb.rc \
+     init.amlogic.wifi.rc \
+-    init.recovery.amlogic.rc
++    init.recovery.amlogic.rc \
++    seriallog.rc \
++    seriallog.sh
+ 
+ ## Partitions
+ PRODUCT_USE_DYNAMIC_PARTITIONS := true
+--- a/device/amlogic/g12-common/init/Android.bp
++++ b/device/amlogic/g12-common/init/Android.bp
+@@ -82,3 +82,17 @@
+     sub_dir: "init",
+     recovery: true,
+ }
++
++prebuilt_etc {
++    name: "seriallog.rc",
++    src: "seriallog.rc",
++    sub_dir: "init/hw",
++    soc_specific: true,
++}
++
++prebuilt_etc {
++    name: "seriallog.sh",
++    src: "seriallog.sh",
++    sub_dir: "bin",
++    soc_specific: true,
++}
+--- a/device/amlogic/g12-common/init/init.amlogic.rc
++++ b/device/amlogic/g12-common/init/init.amlogic.rc
+@@ -5,6 +5,7 @@
+ import /vendor/etc/init/hw/init.amlogic.media.rc
+ import /vendor/etc/init/hw/init.amlogic.sku.rc
+ import /vendor/etc/init/hw/init.amlogic.bluetooth.rc
++import /vendor/etc/init/hw/seriallog.rc
+ import /vendor/etc/init/hw/init.amlogic.target.rc
+ 
+ on early-init
+--- /dev/null
++++ b/device/amlogic/g12-common/init/seriallog.rc
+@@ -0,0 +1,10 @@
++# Stream all logcat/dmesg buffers to the debug UART.
++service seriallog /system/bin/sh /vendor/etc/bin/seriallog.sh
++    class late_start
++    user root
++    group root system
++    seclabel u:r:shell:s0
++    disabled
++
++on boot
++    start seriallog
+--- /dev/null
++++ b/device/amlogic/g12-common/init/seriallog.sh
+@@ -0,0 +1,8 @@
++#!/system/bin/sh
++# Stream all logcat buffers (including the kernel/dmesg buffer) to the debug
++# UART continuously. If logcat exits, restart it.
++stty -F /dev/ttyS0 115200 -echo onlcr 2>/dev/null
++while true; do
++    logcat -b all -v threadtime '*:V' > /dev/ttyS0 2>&1
++    sleep 1
++done
+--- /dev/null
++++ b/device/amlogic/sepolicy/common/vendor/seriallog.te
+@@ -0,0 +1,4 @@
++# Allow the serial logger (shell domain) to write the debug UART and read
++# its vendor script.
++allow shell serial_device:chr_file rw_file_perms;
++allow shell vendor_configs_file:file r_file_perms;

@@ -1,0 +1,90 @@
+--- a/bootable/recovery/recovery_main.cpp
++++ b/bootable/recovery/recovery_main.cpp
+@@ -26,6 +26,7 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <sys/mount.h>
+ #include <sys/stat.h>
+ #include <sys/types.h>
+ #include <time.h>
+@@ -75,6 +76,50 @@
+ 
+ static bool IsDeviceUnlocked() {
+   return "orange" == android::base::GetProperty("ro.boot.verifiedbootstate", "");
++}
++
++static constexpr const char* kBootPartition = "/dev/block/mmcblk1p1";
++static constexpr const char* kBootOkMountPoint = "/tmp/boot_ok";
++static constexpr const char* kBootOkFile = "/tmp/boot_ok/boot_ok";
++
++// The BPI-M5 U-Boot sdboot script only boots boot.img when the FAT boot
++// partition (p1) contains boot_ok; with no flag at all it boots recovery again.
++// Create the flag before rebooting to the system, so that "Reboot to system"
++// does not loop back into recovery.
++static void EnsureBootOk() {
++  if (access(kBootPartition, F_OK) != 0) {
++    LOG(WARNING) << "No boot partition at " << kBootPartition;
++    return;
++  }
++  if (mkdir(kBootOkMountPoint, 0755) != 0 && errno != EEXIST) {
++    PLOG(WARNING) << "Failed to create " << kBootOkMountPoint;
++    return;
++  }
++  if (mount(kBootPartition, kBootOkMountPoint, "vfat", 0, nullptr) != 0) {
++    PLOG(WARNING) << "Failed to mount " << kBootPartition;
++    return;
++  }
++
++  bool ok = false;
++  android::base::unique_fd fd(TEMP_FAILURE_RETRY(
++      open(kBootOkFile, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644)));
++  if (fd < 0) {
++    PLOG(WARNING) << "Failed to create " << kBootOkFile;
++  } else if (TEMP_FAILURE_RETRY(write(fd.get(), "1", 1)) != 1) {
++    PLOG(WARNING) << "Failed to write " << kBootOkFile;
++  } else if (fsync(fd.get()) != 0) {
++    PLOG(WARNING) << "Failed to fsync " << kBootOkFile;
++  } else {
++    ok = true;
++  }
++  fd.reset();
++
++  if (umount2(kBootOkMountPoint, 0) != 0) {
++    PLOG(WARNING) << "Failed to unmount " << kBootOkMountPoint;
++  }
++  if (ok) {
++    LOG(INFO) << "Created boot_ok on " << kBootPartition;
++  }
+ }
+ 
+ std::string get_build_type() {
+@@ -638,11 +683,13 @@
+ 
+       case Device::REBOOT:
+         ui->Print("Rebooting...\n");
++        EnsureBootOk();
+         Reboot("userrequested,recovery");
+         break;
+ 
+       case Device::REBOOT_FROM_FASTBOOT:
+         ui->Print("Rebooting...\n");
++        EnsureBootOk();
+         Reboot("userrequested,fastboot");
+         break;
+ 
+--- a/system/sepolicy/private/recovery.te
++++ b/system/sepolicy/private/recovery.te
+@@ -137,6 +137,12 @@
+   allow recovery block_device:dir r_dir_perms;
+   allow recovery { dev_type -apex_dm_device }:blk_file rw_file_perms;
+   allowxperm recovery { userdata_block_device metadata_block_device cache_block_device }:blk_file ioctl BLKPBSZGET;
++
++  # The BPI-M5 U-Boot boot script checks for boot_ok on the FAT boot partition
++  # (p1). recovery_main.cpp mounts p1 and writes the flag before rebooting to
++  # the system.
++  allow recovery vfat:dir rw_dir_perms;
++  allow recovery vfat:file create_file_perms;
+ 
+   # GUI
+   allow recovery graphics_device:chr_file rw_file_perms;

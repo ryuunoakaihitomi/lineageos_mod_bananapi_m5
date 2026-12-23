@@ -1,0 +1,10 @@
+--- a/kernel/platform/kernel-5.15/vendor/amlogic/common_drivers/arch/arm64/boot/dts/amlogic/sm1_s905x3_bananapim5.dts
++++ b/kernel/platform/kernel-5.15/vendor/amlogic/common_drivers/arch/arm64/boot/dts/amlogic/sm1_s905x3_bananapim5.dts
+@@ -37,7 +37,6 @@
+ 
+ 	memory@00000000 {
+ 		device_type = "memory";
+-		linux,usable-memory = <0x0 0x000000 0x0 0x80000000>;
+ 	};
+ 
+ 	reserved-memory {

@@ -1,0 +1,37 @@
+--- a/device/amlogic/sepolicy/common/vendor/device.te
++++ b/device/amlogic/sepolicy/common/vendor/device.te
+@@ -30,3 +30,4 @@
+ type stpbt_device, dev_type;
+ type tee_block_device, dev_type;
+ type vbmeta_block_device, dev_type;
++type ge2d_device, dev_type;
+--- a/device/amlogic/sepolicy/common/vendor/file_contexts
++++ b/device/amlogic/sepolicy/common/vendor/file_contexts
+@@ -2,6 +2,7 @@
+ /dev/audio_data_debug                                u:object_r:audio_utils_device:s0
+ /dev/audio_utils                                     u:object_r:audio_utils_device:s0
+ /dev/dolby_fw                                        u:object_r:dolby_fw_device:s0
++/dev/ge2d                                            u:object_r:ge2d_device:s0
+ /dev/hidraw[0-9]*                                    u:object_r:hidraw_audio_device:s0
+ 
+ /sys/class/amaudio/debug                             u:object_r:sysfs_audio:s0
+--- a/device/amlogic/sepolicy/common/vendor/mediacodec.te
++++ b/device/amlogic/sepolicy/common/vendor/mediacodec.te
+@@ -50,3 +50,8 @@
+ # persist.sys.dtsdecopt, debug options that are never set
+ dontaudit mediacodec sysfs_audio:file write;
+ dontaudit mediacodec system_prop:file r_file_perms;
++
++# GE2D is used by the hardware HEVC encoder for format conversion.
++# /dev/ge2d is a char device; without this rule the encoder fails with
++# "GE2D Error: open /dev/ge2d failed!error no 13" (EACCES) under Enforcing.
++allow mediacodec ge2d_device:chr_file rw_file_perms;
+--- /dev/null
++++ b/device/amlogic/sepolicy/common/vendor/mediacodec_dmabuf.te
+@@ -0,0 +1,6 @@
++# The hardware HEVC encoder allocates its GE2D working buffers from the
++# codecmm dma-heap. The system mediacodec policy only grants read access to
++# dmabuf_system_heap_device; the allocation path needs write access too.
++# Without this, GE2D fails with:
++#   open /dev/dma_heap/heap-codecmm failed, Permission denied!
++allow mediacodec dmabuf_system_heap_device:chr_file rw_file_perms;

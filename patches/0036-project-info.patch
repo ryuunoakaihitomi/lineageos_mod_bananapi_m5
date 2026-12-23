@@ -1,0 +1,133 @@
+--- a/packages/apps/Settings/res/values/strings.xml
++++ b/packages/apps/Settings/res/values/strings.xml
+@@ -4389,6 +4389,8 @@
+     <string name="wallpaper_attributions">Wallpaper credits</string>
+     <!-- About phone settings screen, setting option name to see wallpapers attributions values -->
+     <string name="wallpaper_attributions_values">Satellite imagery providers:\n©2014 CNES / Astrium, DigitalGlobe, Bluesky</string>
++    <!-- Legal information screen, item that opens the project page in a browser -->
++    <string name="project_info_title" translatable="false">Modded by ZQY</string>
+ 
+     <!-- Phone Manual -->
+     <string name="settings_manual_activity_title">Manual</string>
+--- a/packages/apps/Settings/res/values/preference_purposes.xml
++++ b/packages/apps/Settings/res/values/preference_purposes.xml
+@@ -325,6 +325,7 @@
+     <string name="license_purpose" translatable="false">Access licenses for third-party software components.</string>
+     <string name="terms_purpose" translatable="false">View legal terms and conditions.</string>
+     <string name="wallpaper_attributions_purpose" translatable="false">View credits and attributions for wallpaper and satellite imagery.</string>
++    <string name="project_info_purpose" translatable="false">Opens the project page in a web browser.</string>
+     <string name="webview_license_purpose" translatable="false">Allow the user to view licenses for the System WebView component.</string>
+     <string name="location_services_purpose" translatable="false">Allows users to manage various services that use the device\'s location, such as emergency alerts, location history, and scanning for nearby networks.</string>
+     <string name="location_main_switch_purpose" translatable="false">Whether or not the device\'s location access is enabled for all apps and services.</string>
+--- a/packages/apps/Settings/res/xml/about_legal.xml
++++ b/packages/apps/Settings/res/xml/about_legal.xml
+@@ -61,5 +61,11 @@
+         android:selectable="false"
+         settings:controller="com.android.settings.deviceinfo.legal.WallpaperAttributionsPreferenceController" />
+ 
++    <!-- Project information -->
++    <Preference
++        android:key="project_info"
++        android:title="@string/project_info_title"
++        settings:controller="com.android.settings.deviceinfo.legal.ProjectInfoPreferenceController" />
++
+ </PreferenceScreen>
+ 
+--- a/packages/apps/Settings/src/com/android/settings/deviceinfo/legal/LegalSettingsScreen.kt
++++ b/packages/apps/Settings/src/com/android/settings/deviceinfo/legal/LegalSettingsScreen.kt
+@@ -80,6 +80,7 @@
+                 "android.settings.WEBVIEW_LICENSE",
+             )
+             +WallpaperAttributionsPreference()
++            +ProjectInfoPreference()
+         }
+ 
+     companion object {
+--- /dev/null
++++ b/packages/apps/Settings/src/com/android/settings/deviceinfo/legal/ProjectInfoPreference.kt
+@@ -0,0 +1,74 @@
++// https://github.com/ryuunoakaihitomi/lineageos_mod_bananapi_m5
++
++package com.android.settings.deviceinfo.legal
++
++import android.app.AlertDialog
++import android.content.Context
++import android.content.Intent
++import android.net.Uri
++import androidx.preference.Preference
++import androidx.preference.PreferenceScreen
++import com.android.settings.R
++import com.android.settings.core.BasePreferenceController
++import com.android.settingslib.metadata.PreferenceMetadata
++import com.android.settingslib.metadata.UI_ONLY_PREFERENCE
++import com.android.settingslib.preference.PreferenceBinding
++
++class ProjectInfoPreference : PreferenceMetadata, PreferenceBinding {
++    override val key: String
++        get() = KEY
++
++    override val purpose: Int
++        get() = R.string.project_info_purpose
++
++    override val title: Int
++        get() = R.string.project_info_title
++
++    override fun tags(context: Context) = arrayOf(UI_ONLY_PREFERENCE)
++
++    override fun createWidget(context: Context): Preference =
++        Preference(context).apply {
++            setOnPreferenceClickListener {
++                openProjectPage(context)
++                true
++            }
++        }
++
++    companion object {
++        const val KEY = "project_info"
++        private const val PROJECT_URL =
++            "https://github.com/ryuunoakaihitomi/lineageos_mod_bananapi_m5"
++
++        fun openProjectPage(context: Context) {
++            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(PROJECT_URL))
++            try {
++                context.startActivity(intent)
++            } catch (_: Exception) {
++                showProjectLinkDialog(context)
++            }
++        }
++
++        private fun showProjectLinkDialog(context: Context) {
++            AlertDialog.Builder(context)
++                .setTitle(R.string.project_info_title)
++                .setMessage(PROJECT_URL)
++                .setPositiveButton(android.R.string.ok, null)
++                .show()
++        }
++    }
++}
++
++class ProjectInfoPreferenceController(
++    context: Context,
++    key: String,
++) : BasePreferenceController(context, key) {
++    override fun getAvailabilityStatus(): Int = AVAILABLE
++
++    override fun displayPreference(screen: PreferenceScreen) {
++        super.displayPreference(screen)
++        screen.findPreference<Preference>(preferenceKey)?.setOnPreferenceClickListener {
++            ProjectInfoPreference.openProjectPage(mContext)
++            true
++        }
++    }
++}
+--- a/bootable/recovery/recovery.cpp
++++ b/bootable/recovery/recovery.cpp
+@@ -899,7 +899,7 @@
+ 
+   std::vector<std::string> title_lines = {
+     "Version " + android::base::GetProperty("ro.lineage.build.version", "(unknown)") +
+-        " (" + ver_date + ")",
++        " (" + ver_date + ") ZQY Mod",
+   };
+   title_lines.push_back("Product name - " + android::base::GetProperty("ro.product.device", ""));
+   if (android::base::GetBoolProperty("ro.build.ab_update", false)) {

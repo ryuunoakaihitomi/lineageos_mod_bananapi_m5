@@ -1,0 +1,9 @@
+--- a/device/amlogic/sepolicy/common/vendor/untrusted_app.te
++++ b/device/amlogic/sepolicy/common/vendor/untrusted_app.te
+@@ -1 +1,6 @@
+ allow untrusted_app_all sysfs_mali:file r_file_perms;
++
++# Allow ordinary apps (for example AIDA64) to read the SoC/DDR thermal
++# zones directly from sysfs without root. Temperature data is not sensitive.
++allow untrusted_app_all sysfs_thermal:dir r_dir_perms;
++allow untrusted_app_all sysfs_thermal:file r_file_perms;

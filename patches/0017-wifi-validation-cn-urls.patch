@@ -1,0 +1,17 @@
+--- a/vendor/lineage/overlay/rro_packages/NetworkStackOverlay/res/values/config.xml
++++ b/vendor/lineage/overlay/rro_packages/NetworkStackOverlay/res/values/config.xml
+@@ -19,4 +19,14 @@
+     <!-- Configuration for including DHCP client hostname option -->
+     <bool name="config_dhcp_client_hostname">true</bool>
+ 
++    <!-- Mainland China network validation. The AOSP google.com/gstatic.com
++         probes are not reliably reachable there, so a connected Wi-Fi network
++         is reported as "no internet". Use the same endpoints AOSP uses for
++         MCC 460 (China). -->
++    <string name="config_captive_portal_http_url" translatable="false">http://connectivitycheck.gstatic.cn/generate_204</string>
++    <string name="config_captive_portal_https_url" translatable="false">https://connectivitycheck.gstatic.cn/generate_204</string>
++    <string-array name="config_captive_portal_fallback_urls" translatable="false">
++        <item>http://www.googleapis.cn/generate_204</item>
++    </string-array>
++
+ </resources>

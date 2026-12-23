@@ -1,0 +1,11 @@
+--- a/system/extras/ext4_utils/mke2fs.conf
++++ b/system/extras/ext4_utils/mke2fs.conf
+@@ -12,7 +12,7 @@
+         features = has_journal
+     }
+     ext4 = {
+-        features = has_journal,extent,huge_file,dir_nlink,extra_isize,uninit_bg
++        features = has_journal,extent,huge_file,dir_nlink,extra_isize,uninit_bg,fast_commit
+         inode_size = 256
+     }
+     ext4dev = {
