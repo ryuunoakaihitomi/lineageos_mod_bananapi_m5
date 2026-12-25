@@ -1,6 +1,6 @@
-# 源码包分片与合并操作
+# 源码包处理操作
 
-GitHub Releases 单个附件大小上限为 2 GiB。发布较大的源码归档时，使用 `scripts/pack/` 下的两个 Python 脚本进行分片与还原；脚本只依赖 Python 3 标准库。
+GitHub Releases 单个附件大小上限为 2 GiB。发布较大的源码归档时，使用 `scripts/pack/` 下的两个通用 Python 脚本进行分片与还原；脚本只依赖 Python 3 标准库，默认分片大小为 1900 MiB。
 
 以下命令默认在项目根目录执行；如果不在项目根目录，请把 `scripts/pack/...` 换成实际脚本路径。
 
@@ -13,7 +13,7 @@ GitHub Releases 单个附件大小上限为 2 GiB。发布较大的源码归档�
 ### 2. 合并并校验
 
 ```bash
-python3 scripts/pack/merge_source_archive.py \
+python3 scripts/pack/merge_file.py \
   --parts-dir /path/to/download \
   --output /path/to/lineage-24.0-source-<快照>.tar.xz
 ```
@@ -23,14 +23,14 @@ python3 scripts/pack/merge_source_archive.py \
 只校验分片而不写出完整归档：
 
 ```bash
-python3 scripts/pack/merge_source_archive.py \
+python3 scripts/pack/merge_file.py \
   --parts-dir /path/to/download \
   --verify-only
 ```
 
 常用选项：
 
-- `--parts-dir DIR`：分片所在目录。
+- `--parts-dir DIR`：分片所在目录（必填）。
 - `--output FILE`：合并输出路径；省略时写到当前目录下的归档文件名。
 - `--verify-only`：只校验分片与整包 SHA256，不写输出文件。
 - `--metadata FILE`：目录内有多个 `*.parts.json` 时手动指定元数据文件。
@@ -43,7 +43,7 @@ python3 scripts/pack/merge_source_archive.py \
 把完整源码归档拆分为发布分片：
 
 ```bash
-python3 scripts/pack/split_source_archive.py \
+python3 scripts/pack/split_file.py \
   /path/to/lineage-24.0-source-<快照>.tar.xz \
   --output-dir /path/to/parts
 ```
@@ -56,10 +56,10 @@ python3 scripts/pack/split_source_archive.py \
 
 常用选项：
 
-- `--chunk-size-mib N`：每片大小（MiB），默认 `1900`；必须大于 0 且严格小于 2048。
+- `--chunk-size-mib N`：每片大小（MiB），默认 `1900`；必须大于 0。
 - `--sha256 <HEX>`：指定原归档 SHA256，拆分时顺带校验，不匹配则失败。
 - `--force`：覆盖输出目录中已有的同名分片、`.parts.json` 和 `SHA256SUMS`；不加时遇到已有输出会拒绝执行。
-- `--output-dir DIR`：分片输出目录。
+- `--output-dir DIR`：分片输出目录（必填）。
 
 拆分过程中如果出错，脚本会清理本次已写出的分片和元数据文件。拆分完成后可单独检查分片：
 

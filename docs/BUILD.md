@@ -115,7 +115,7 @@ repo sync -c -j4 --no-clone-bundle
 把全部分片和 `.parts.json` 下载到同一个目录，在接下来的命令中把 `/path/to/download` 替换成此目录路径，用仓库内的合并脚本还原并自动校验：
 
 ```bash
-python3 "$PROJECT_ROOT/scripts/pack/merge_source_archive.py" \
+python3 "$PROJECT_ROOT/scripts/pack/merge_file.py" \
   --parts-dir /path/to/download \
   --output "$PROJECT_ROOT/lineage-24.0-source-$SNAPSHOT.tar.xz"
 ```
@@ -142,6 +142,16 @@ bash scripts/build/apply_all_patches.sh "$LINEAGE_ROOT"
 ```
 
 干净源码树应输出 `applied <number> patches from ...`。
+
+## 自定义签名
+
+```bash
+cd "$LINEAGE_ROOT"
+mkdir -p vendor/lineage-priv
+cp -r lineage/scripts/lineage-priv-template vendor/lineage-priv/keys
+cd vendor/lineage-priv/keys
+./keys.sh
+```
 
 ## 准备构建环境
 

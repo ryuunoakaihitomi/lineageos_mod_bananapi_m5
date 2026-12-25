@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""Verify GitHub Release parts and merge them into the source archive.
+"""Verify parts and merge them into a single file.
 
 The parts directory must contain all part files and the matching
-<archive>.parts.json metadata written by split_source_archive.py. Every part
-and the final merged archive are verified against the recorded SHA256 values.
+<file>.parts.json metadata written by split_file.py. Every part and the
+merged file are verified against the recorded SHA256 values.
 
-Usage (from anywhere; pass explicit arguments when needed):
-  python scripts/pack/merge_source_archive.py --verify-only
-  python scripts/pack/merge_source_archive.py --output merged.tar.xz
-  python scripts/pack/merge_source_archive.py --parts-dir /path/to/downloaded \
-      --output /path/to/lineage-24.0-source-20261221.tar.xz
+Usage:
+  python3 merge_file.py --parts-dir DIR --verify-only
+  python3 merge_file.py --parts-dir DIR --output FILE
+  python3 merge_file.py --parts-dir DIR --output FILE --force
 """
 from __future__ import annotations
 
@@ -21,8 +20,6 @@ import sys
 from contextlib import nullcontext
 from pathlib import Path
 
-PROJECT = Path(__file__).resolve().parents[2]
-DEFAULT_PARTS_DIR = PROJECT / "out" / "source-archive" / "parts"
 BUFSIZE = 8 * 1024 * 1024
 
 
@@ -43,8 +40,7 @@ def find_metadata(parts_dir: Path, explicit: Path | None) -> Path:
     candidates = sorted(parts_dir.glob("*.parts.json"))
     if not candidates:
         raise RuntimeError(
-            f"no *.parts.json metadata found in {parts_dir}; "
-            "pass --metadata FILE or download the .parts.json release asset"
+            f"no *.parts.json metadata found in {parts_dir}; pass --metadata FILE"
         )
     if len(candidates) > 1:
         names = ", ".join(p.name for p in candidates)
@@ -74,8 +70,8 @@ def main() -> int:
     ap.add_argument(
         "--parts-dir",
         type=Path,
-        default=DEFAULT_PARTS_DIR,
-        help=f"directory containing parts and *.parts.json (default: {DEFAULT_PARTS_DIR})",
+        required=True,
+        help="directory containing parts and *.parts.json",
     )
     ap.add_argument(
         "--metadata",
@@ -85,7 +81,7 @@ def main() -> int:
     ap.add_argument(
         "--output",
         type=Path,
-        help="merged archive path (default: ./<archive_name>)",
+        help="merged file path (default: ./<name from metadata>)",
     )
     ap.add_argument(
         "--force",
@@ -95,7 +91,7 @@ def main() -> int:
     ap.add_argument(
         "--verify-only",
         action="store_true",
-        help="verify parts and the combined SHA256 without writing an archive",
+        help="verify parts and the combined SHA256 without writing a file",
     )
     args = ap.parse_args()
 
@@ -108,13 +104,13 @@ def main() -> int:
     try:
         meta_path = find_metadata(parts_dir, args.metadata)
         meta = load_metadata(meta_path)
-        archive_name = str(meta["archive_name"])
+        file_name = str(meta["archive_name"])
         expected_size = int(meta["archive_size"])
         expected_sha256 = str(meta["archive_sha256"]).lower()
         parts = meta["parts"]
 
         expected_names = {str(p["name"]) for p in parts}
-        actual_names = {p.name for p in parts_dir.glob(f"{archive_name}.part-*")}
+        actual_names = {p.name for p in parts_dir.glob(f"{file_name}.part-*")}
         extra = sorted(actual_names - expected_names)
         if extra:
             raise RuntimeError(
@@ -122,10 +118,10 @@ def main() -> int:
                 + ", ".join(extra)
             )
 
-        output = args.output.resolve() if args.output else (Path.cwd() / archive_name)
+        output = args.output.resolve() if args.output else (Path.cwd() / file_name)
         if not args.verify_only and output.exists() and not args.force:
             if output.stat().st_size == expected_size and sha256_file(output) == expected_sha256:
-                print(f"merged archive already exists and matches: {output}")
+                print(f"merged file already exists and matches: {output}")
                 return 0
             raise RuntimeError(
                 f"output exists with different content: {output}; use --force to overwrite"
@@ -170,7 +166,7 @@ def main() -> int:
                 print(f"[{idx}/{len(parts)}] {name} OK")
 
         if total != expected_size:
-            raise RuntimeError(f"merged size mismatch: {total} != {expected_size}")
+            raise RuntimeError(f"merged file size mismatch: {total} != {expected_size}")
         merged_sha256 = full_hash.hexdigest()
         if merged_sha256 != expected_sha256:
             raise RuntimeError(

@@ -6,57 +6,57 @@
 
 | Patch 文件 | 作用 |
 |---|---|
-| [0001-m5-tf-boot-layout.patch](../patches/0001-m5-tf-boot-layout.patch) | 配置通过纯 TF 卡启动，调整分区布局，为 GApps 预留必要空间。<br>\* S905X3 BootROM 的 FIP 偏移和 GPT 主表冲突，因此使用 MBR。<br>\* 移除 AVB/cache 分区，更新系统靠重新刷卡。 |
-| [0003-uboot-sd-boot.patch](../patches/0003-uboot-sd-boot.patch) | <a id="desc-0003"></a>配置 U-Boot 的 TF 卡上启动流程，实现 boot_ok 等空文件启动控制标志。<br>\* 同时关闭 AVB/eMMC 访问，并恢复 recovery 串口输出。<br>\* 控制 U-Boot 引导阶段 TF 卡时钟降频，因为出现 CRC 错误，牺牲速度换取稳定性。<br>\* 较新 binutils 会对 acs.elf 产生 RWX 段警告，追加 `--no-fatal-warnings` 避免链接失败。 [参考](#0003-uboot-sd-bootpatch) |
-| [0004-raw-super-path.patch](../patches/0004-raw-super-path.patch) | <a id="desc-0004"></a>为没有 by-name 符号链接的更简化 TF 卡分区布局，在 fs_mgr / first-stage init / recovery 的存储挂载层实现原始块设备路径兼容。（为 TF 卡读写适配内容） [参考](#0004-raw-super-pathpatch) |
-| [0005-raw-block-labels.patch](../patches/0005-raw-block-labels.patch) | 为简化 TF 卡分区布局补充 SELinux 上下文，解决 init 标记 super 分区时被 SELinux 拒绝的问题，消除相关访问日志。 |
-| [0006-seriallog-service.patch](../patches/0006-seriallog-service.patch) | 实现常驻串口日志输出服务。（无 ADB 时可通过 TTL 串口实时读取日志流）<br>\* WITH_CONSOLE ?= true 让 boot.img 内核命令行默认启用 console，避免内核和 init 早期启动阶段没有输出，补上服务启动前最初几秒的 dmesg。 |
-| [0016-thermal-hal-ddr-sensor.patch](../patches/0016-thermal-hal-ddr-sensor.patch) | <a id="desc-0016"></a>Thermal HAL 配置 DDR 温度传感器，并设置等级阈值。（`adb shell dumpsys thermalservice \ [参考](#0016-thermal-hal-ddr-sensorpatch) | grep ddr_thermal`） |
-| [0019-firstboot-resize.patch](../patches/0019-firstboot-resize.patch) | 新增首次启动自动扩容服务：刷入不带空分区内容的小体积紧密镜像即可在首次启动将 data 分区扩展到 TF 卡末尾，充分利用剩余空间。 |
-| [0021-recovery-auto-adb.patch](../patches/0021-recovery-auto-adb.patch) | 进入 recovery 后自动加载用户 ADB 公钥完成授权。<br>\* 修复悬空的 `/adb_keys` 符号链接，确保公钥正常写入。<br>\* 删除“启用 ADB”菜单项。 |
-| [0024-recovery-apply-from-boot-partition.patch](../patches/0024-recovery-apply-from-boot-partition.patch) | 在 recovery 的“Apply update”菜单新增“Choose from boot partition”选项，允许用户选择 boot 分区里放置的 zip 卡刷包。（GApps 安装所需） |
-| [0025-firststage-recovery-ext4-resize.patch](../patches/0025-firststage-recovery-ext4-resize.patch) | <a id="desc-0025"></a>super 分区实现自动扩容：刷入紧密镜像后，在首次启动及 recovery 中把 product、system_ext 扩展到完整大小。（GApps 安装空间所需） [参考](#0025-firststage-recovery-ext4-resizepatch) |
-| [0028-preinstall-termoneplus.patch](../patches/0028-preinstall-termoneplus.patch) | <a id="desc-0028"></a>系统集成预装 TermOne Plus 终端，需要额外拉取 packages/apps/TermOnePlus 源码。 [参考](#0028-preinstall-termonepluspatch) |
-| [0030-stay-awake-default-off.patch](../patches/0030-stay-awake-default-off.patch) | 开发者选项“不锁定屏幕（Stay awake）”默认值改为 false，并修复 PowerManagerService，使开启该选项后保持屏幕常亮而非超时变暗。<br>\* 按照原先的行为，开启后充电时会一直保持点亮（超时后仅变暗），容易被忽略设备不会自动锁定，存在安全隐患。 |
-| [0036-project-info.patch](../patches/0036-project-info.patch) | 在“关于本机 → 法律信息”列表和 recovery 的版本信息小标题里添加本项目信息。 |
+| [0001-m5-tf-boot-layout.patch](../patches/0001-m5-tf-boot-layout.patch) | 配置为通过纯 TF 卡启动，调整分区布局，为 GApps 预留必要空间。<br>\* S905X3 BootROM 的 FIP 偏移与 GPT 主表冲突，因此使用 MBR。<br>\* 移除 AVB/cache 分区，系统更新需重新刷写 TF 卡。 |
+| [0003-uboot-sd-boot.patch](../patches/0003-uboot-sd-boot.patch) | <a id="desc-0003"></a>配置 U-Boot 从 TF 卡启动的流程，实现基于 `boot_ok` 等空文件的启动控制标志。<br>\* 同时关闭 AVB/eMMC 访问，并恢复 recovery 串口输出。<br>\* 由于出现 CRC 错误，在 U-Boot 引导阶段降低 TF 卡时钟频率，以牺牲速度换取稳定性。<br>\* 较新版本的 binutils 会对 acs.elf 产生 RWX 段警告，追加 `--no-fatal-warnings` 以避免链接失败。 [参考](#0003-uboot-sd-bootpatch) |
+| [0004-raw-super-path.patch](../patches/0004-raw-super-path.patch) | <a id="desc-0004"></a>针对没有 by-name 符号链接的更简化 TF 卡分区布局，在 fs_mgr / first-stage init / recovery 的存储挂载层实现原始块设备路径兼容（用于 TF 卡读写适配）。 [参考](#0004-raw-super-pathpatch) |
+| [0005-raw-block-labels.patch](../patches/0005-raw-block-labels.patch) | 为简化的 TF 卡分区布局补充 SELinux 上下文，解决 init 标记 super 分区时被 SELinux 拒绝的问题，并消除相关拒绝日志。 |
+| [0006-seriallog-service.patch](../patches/0006-seriallog-service.patch) | 实现常驻串口日志输出服务（无 ADB 时可通过 TTL 串口实时读取日志流）。<br>\* `WITH_CONSOLE ?= true` 让 boot.img 内核命令行默认启用 console，避免内核和 init 在早期启动阶段没有输出，并补充服务启动前最初几秒的 dmesg 输出。 |
+| [0016-thermal-hal-ddr-sensor.patch](../patches/0016-thermal-hal-ddr-sensor.patch) | <a id="desc-0016"></a>Thermal HAL 配置 DDR 温度传感器并设置等级阈值（可通过 `adb shell dumpsys thermalservice \| grep ddr_thermal` 查看）。 [参考](#0016-thermal-hal-ddr-sensorpatch) |
+| [0019-firstboot-resize.patch](../patches/0019-firstboot-resize.patch) | 新增首次启动自动扩容服务：刷入不包含空分区内容的小体积 slim 镜像后，首次启动即可将 data 分区扩展到 TF 卡末尾，充分利用剩余空间。 |
+| [0021-recovery-auto-adb.patch](../patches/0021-recovery-auto-adb.patch) | 进入 recovery 后自动加载用户 ADB 公钥并完成授权。<br>\* 修复 `/adb_keys` 悬空符号链接，确保公钥正常写入。<br>\* 删除“启用 ADB”菜单项。 |
+| [0024-recovery-apply-from-boot-partition.patch](../patches/0024-recovery-apply-from-boot-partition.patch) | 在 recovery 的“Apply update”菜单中新增“Choose from boot partition”选项，允许用户选择 boot 分区中存放的 zip 卡刷包（用于安装 GApps）。 |
+| [0025-firststage-recovery-ext4-resize.patch](../patches/0025-firststage-recovery-ext4-resize.patch) | <a id="desc-0025"></a>super 分区实现自动扩容：刷入 slim 镜像后，在首次启动及 recovery 中将 product、system_ext 扩展到完整大小（提供 GApps 安装所需空间）。 [参考](#0025-firststage-recovery-ext4-resizepatch) |
+| [0028-preinstall-termoneplus.patch](../patches/0028-preinstall-termoneplus.patch) | <a id="desc-0028"></a>系统预装 TermOne Plus 终端，需要额外拉取 packages/apps/TermOnePlus 源码。 [参考](#0028-preinstall-termonepluspatch) |
+| [0030-stay-awake-default-off.patch](../patches/0030-stay-awake-default-off.patch) | 开发者选项“不锁定屏幕（Stay awake）”默认值改为 `false`，并修复 PowerManagerService，使开启该选项后屏幕保持常亮，而非超时变暗。<br>\* 按原先的行为，充电时开启该选项会使屏幕一直保持点亮（超时后仅变暗），容易让人忽略设备不会自动锁定这一情况，存在安全隐患。 |
+| [0036-project-info.patch](../patches/0036-project-info.patch) | 在“关于本机 → 法律信息”列表及 recovery 的版本信息小标题中添加本项目信息。 |
 
 ## 缺陷修复
 
 | Patch 文件 | 作用 |
 |---|---|
-| [0007-sd-dts-warm-reboot.patch](../patches/0007-sd-dts-warm-reboot.patch) | <a id="desc-0007"></a>修复 TF 卡系统在重启之后无法引导的问题：将干扰脚位改为开漏输出，并在关机路径自动给 TF 卡断电复位。修复启动时内核无法检测到 TF 卡的问题：移除无效的卡检测/稳压依赖并标记为“不可移除”，让内核直接枚举 TF 卡。提升读卡稳定性：依据上游稳定性修复给内核读卡时钟适当降频。 [参考](#0007-sd-dts-warm-rebootpatch) |
-| [0008-m5-4gb-usable-memory.patch](../patches/0008-m5-4gb-usable-memory.patch) | <a id="desc-0008"></a>移除板级 DTS 中过小的内存上限。（硬件实际有 4 GB 内存） [参考](#0008-m5-4gb-usable-memorypatch) |
-| [0010-wifi-sdio-stability.patch](../patches/0010-wifi-sdio-stability.patch) | <a id="desc-0010"></a>修复 Wi-Fi HAT（RTL8822CS）的稳定性问题（Wi-Fi 断开/无法连接，上游已有汇报），通过降频并移除 SDR104 避免驱动强制套用更高频率配置。 [参考](#0010-wifi-sdio-stabilitypatch) |
-| [0014-disable-autosuspend.patch](../patches/0014-disable-autosuspend.patch) | 通过禁止自动休眠，避免 USB 设备自动挂起而影响 HID 唤醒。代价是待机功耗有所增加。 |
-| [0018-hevc-selinux.patch](../patches/0018-hevc-selinux.patch) | <a id="desc-0018"></a>修复 HEVC 硬编码器无法使用的问题。（补齐所需的 SELinux 上下文和权限） [参考](#0018-hevc-selinuxpatch) |
-| [0020-recovery-usb-bootdevice.patch](../patches/0020-recovery-usb-bootdevice.patch) | 修复 recovery 初始化阶段无法找到 TF 卡设备的问题，并且保证其 ADB/USB 功能可用。（移除冲突的 USB 配置，修正 bootdevice 路径） |
+| [0007-sd-dts-warm-reboot.patch](../patches/0007-sd-dts-warm-reboot.patch) | <a id="desc-0007"></a>修复 TF 卡系统在重启后无法引导的问题：将相关引脚改为开漏输出，并在关机路径中自动为 TF 卡断电复位。修复启动时内核无法检测到 TF 卡的问题：移除无效的卡检测与稳压器依赖，并将 TF 卡标记为“不可移除”，让内核直接枚举 TF 卡。提升读卡稳定性：参照上游稳定性修复，适当降低内核读卡时钟频率。 [参考](#0007-sd-dts-warm-rebootpatch) |
+| [0008-m5-4gb-usable-memory.patch](../patches/0008-m5-4gb-usable-memory.patch) | <a id="desc-0008"></a>移除板级 DTS 中过小的内存上限（硬件实际为 4 GB 内存）。 [参考](#0008-m5-4gb-usable-memorypatch) |
+| [0010-wifi-sdio-stability.patch](../patches/0010-wifi-sdio-stability.patch) | <a id="desc-0010"></a>修复 Wi-Fi HAT（RTL8822CS）的稳定性问题（Wi-Fi 断开、无法连接，上游已有报告）：通过降频并移除 SDR104，避免驱动强制使用更高频率配置。 [参考](#0010-wifi-sdio-stabilitypatch) |
+| [0014-disable-autosuspend.patch](../patches/0014-disable-autosuspend.patch) | 通过禁止自动休眠，避免 USB 设备因自动挂起而影响 HID 唤醒。代价是待机功耗有所增加。 |
+| [0018-hevc-selinux.patch](../patches/0018-hevc-selinux.patch) | <a id="desc-0018"></a>修复 HEVC 硬编码器无法使用的问题（补全所需的 SELinux 上下文和权限）。 [参考](#0018-hevc-selinuxpatch) |
+| [0020-recovery-usb-bootdevice.patch](../patches/0020-recovery-usb-bootdevice.patch) | 修复 recovery 初始化阶段无法找到 TF 卡设备的问题，并确保其 ADB/USB 功能可用（移除冲突的 USB 配置，修正 bootdevice 路径）。 |
 | [0022-recovery-reboot-bootok.patch](../patches/0022-recovery-reboot-bootok.patch) | 修复 recovery 中“重启进入系统”后反复回到 recovery 的问题。<br>\* SELinux 允许 recovery 读写 boot 分区的 vfat 文件。<br>\* recovery 在重启进入系统前补充创建 `boot_ok` 标记，避免 U-Boot 因缺少标记再次进入 recovery。 |
-| [0023-init-reboot-recovery-bootok.patch](../patches/0023-init-reboot-recovery-bootok.patch) | 修复从系统重启到 recovery 后行为变成关机的问题。<br>\* 因缺少 `misc` 分区导致 BCB 写入失败时不中断重启。<br>\* 补充在重启到 recovery/sideload/fastboot 前移除 `boot_ok` 标记的逻辑，以及所需的 SELinux 权限。 |
-| [0027-surfaceflinger-dataspace-vendor-gate.patch](../patches/0027-surfaceflinger-dataspace-vendor-gate.patch) | <a id="desc-0027"></a>避免图形合成时频繁刷日志。<br>\* 在 SurfaceFlinger 与 SkiaRenderEngine 中跳过向旧版 vendor mapper 的 dataspace/SMPTE 2094-50 元数据查询。 [参考](#0027-surfaceflinger-dataspace-vendor-gatepatch) |
-| [0035-bootanimation-scale-limited-surface.patch](../patches/0035-bootanimation-scale-limited-surface.patch) | <a id="desc-0035"></a>修复切换到 4K 分辨率下开机动画只显示在左上角的问题。<br>\* 为节省显存，开机动画的渲染表面会被限制在 1080p，但 4K 屏幕的实际显示区域仍是完整的；补丁会按真实图层空间尺寸把画面等比缩放铺满整个屏幕，并在图层尺寸变化时保持适配，同时保留低分辨率渲染的显存和性能优势。<br>\* 上游曾发现了这个问题，但仅做了现在已经过时的简单修复。 [参考](#0035-bootanimation-scale-limited-surfacepatch) |
+| [0023-init-reboot-recovery-bootok.patch](../patches/0023-init-reboot-recovery-bootok.patch) | 修复从系统重启进入 recovery 时变成关机的问题。<br>\* 因缺少 `misc` 分区导致 BCB 写入失败时，不中断重启流程。<br>\* 补充重启到 recovery/sideload/fastboot 前移除 `boot_ok` 标记的逻辑，以及所需的 SELinux 权限。 |
+| [0027-surfaceflinger-dataspace-vendor-gate.patch](../patches/0027-surfaceflinger-dataspace-vendor-gate.patch) | <a id="desc-0027"></a>避免图形合成时频繁输出日志。<br>\* 在 SurfaceFlinger 与 SkiaRenderEngine 中跳过向旧版 vendor mapper 查询 dataspace/SMPTE 2094-50 元数据。 [参考](#0027-surfaceflinger-dataspace-vendor-gatepatch) |
+| [0035-bootanimation-scale-limited-surface.patch](../patches/0035-bootanimation-scale-limited-surface.patch) | <a id="desc-0035"></a>修复切换到 4K 分辨率后开机动画只显示在左上角的问题。<br>\* 为节省显存，开机动画的渲染表面会被限制在 1080p，但 4K 屏幕的实际显示区域仍是完整的；补丁会按真实图层空间尺寸将画面等比缩放并铺满整个屏幕，同时在图层尺寸变化时保持适配，保留低分辨率渲染的显存和性能优势。<br>\* 上游曾发现过这个问题，但只做了现已过时的简单修复。 [参考](#0035-bootanimation-scale-limited-surfacepatch) |
 
 ## 性能优化
 
 | Patch 文件 | 作用 |
 |---|---|
-| [0002-fstab-sdcard-mbr-performance.patch](../patches/0002-fstab-sdcard-mbr-performance.patch) | <a id="desc-0002"></a>为 SD 卡 MBR 布局调整挂载配置，移除 eMMC/AVB 相关条目。并启用延时 commit。（牺牲数据可靠性以提升 IO 性能）<br>\* fsverity 用于避免 PackageManagerService、ShortcutService 等系统服务出现 verity 错误日志，并有助于校验部分小型配置文件的数据完整性。 [参考](#0002-fstab-sdcard-mbr-performancepatch) |
-| [0009-m5-drop-unused-vdin-vm-cma.patch](../patches/0009-m5-drop-unused-vdin-vm-cma.patch) | <a id="desc-0009"></a>禁用未使用的设备节点并移除对应的 CMA 保留内存池。（减少无效预留和碎片化；由于本来空闲时也可复用，因此运行时可用内存提升微弱） [参考](#0009-m5-drop-unused-vdin-vm-cmapatch) |
-| [0011-gpu-dvfs-opp.patch](../patches/0011-gpu-dvfs-opp.patch) | <a id="desc-0011"></a>修复 GPU 无法动态调频，并使用更加稳定的调频策略参数。<br>\* 5.15 内核实现跳过了旧版调频策略所依赖的 `gp0_pll`，因此启用通用 OPP 调频策略，并适配此版内核的 GPU 功耗模型。<br>\* 测试中出现自动重启，因此略微降低最高频率，并提高升频所需占用率。 [参考](#0011-gpu-dvfs-opppatch) |
-| [0013-vendor-performance-props.patch](../patches/0013-vendor-performance-props.patch) | <a id="desc-0013"></a>关闭 SurfaceFlinger 背景模糊，减少 GPU 合成开销。（最明显的性能优化措施之一） [参考](#0013-vendor-performance-propspatch) |
-| [0026-default-animation-scales.patch](../patches/0026-default-animation-scales.patch) | 减轻 APP 启动时 GPU 合成负担：禁用窗口动画与过渡动画，动画时长缩放默认 50%。（最明显的性能优化措施之一） |
-| [0032-zram-multi-comp-recompression.patch](../patches/0032-zram-multi-comp-recompression.patch) | <a id="desc-0032"></a>让 zram 在内存吃紧时更省空间：正在用的热数据继续走快速的 lz4，空闲下来的冷页交给 MMD 在后台用 zstd 重新压一遍，压得更小。<br>\* zstd 压缩率更高但速度较慢，只用于冷页重压缩，不拖慢前台热路径。<br>\* 补齐 5.15 内核的多压缩流/重压缩支持，并移除会和 MMD 冲突的旧 `swapon_all` 启动方式；真机实测活跃 swap 重压缩后 zram 内存占用降低。 [参考](#0032-zram-multi-comp-recompressionpatch) |
+| [0002-fstab-sdcard-mbr-performance.patch](../patches/0002-fstab-sdcard-mbr-performance.patch) | <a id="desc-0002"></a>为 SD 卡 MBR 布局调整挂载配置，移除 eMMC/AVB 相关条目，并启用延时 commit（牺牲数据可靠性以提升 I/O 性能）。<br>\* fsverity 用于避免 PackageManagerService、ShortcutService 等系统服务产生 verity 错误日志，并有助于校验部分小型配置文件的数据完整性。 [参考](#0002-fstab-sdcard-mbr-performancepatch) |
+| [0009-m5-drop-unused-vdin-vm-cma.patch](../patches/0009-m5-drop-unused-vdin-vm-cma.patch) | <a id="desc-0009"></a>禁用未使用的设备节点，并移除对应的 CMA 保留内存池（减少无效预留和碎片化；这些内存在空闲时本来也可复用，因此运行时可用内存提升微弱）。 [参考](#0009-m5-drop-unused-vdin-vm-cmapatch) |
+| [0011-gpu-dvfs-opp.patch](../patches/0011-gpu-dvfs-opp.patch) | <a id="desc-0011"></a>修复 GPU 无法动态调频的问题，并采用更稳定的调频策略参数。<br>\* 5.15 内核实现中跳过了旧版调频策略所依赖的 `gp0_pll`，因此启用通用 OPP 调频策略，并适配此版内核的 GPU 功耗模型。<br>\* 测试中出现自动重启，因此略微降低最高频率，并提高升频所需占用率。 [参考](#0011-gpu-dvfs-opppatch) |
+| [0013-vendor-performance-props.patch](../patches/0013-vendor-performance-props.patch) | <a id="desc-0013"></a>关闭 SurfaceFlinger 背景模糊，减少 GPU 合成开销（最明显的性能优化措施之一）。 [参考](#0013-vendor-performance-propspatch) |
+| [0026-default-animation-scales.patch](../patches/0026-default-animation-scales.patch) | 减轻应用启动时的 GPU 合成负担：禁用窗口动画与过渡动画，并将动画时长缩放默认设为 50%（最明显的性能优化措施之一）。 |
+| [0032-zram-multi-comp-recompression.patch](../patches/0032-zram-multi-comp-recompression.patch) | <a id="desc-0032"></a>让 zram 在内存吃紧时更省空间：正在使用的热数据继续使用快速的 lz4 压缩，空闲后的冷页交给 MMD 在后台用 zstd 重新压缩，以获得更小的占用空间。<br>\* zstd 压缩率更高但速度较慢，只用于冷页重压缩，不拖慢前台热路径。<br>\* 补全 5.15 内核的多压缩流与重压缩支持，并移除会与 MMD 冲突的旧 `swapon_all` 启动方式；真机实测表明，活跃 swap 重压缩后 zram 内存占用有所降低。 [参考](#0032-zram-multi-comp-recompressionpatch) |
 | [0033-ext4-fast-commit.patch](../patches/0033-ext4-fast-commit.patch) | <a id="desc-0033"></a>在 `mke2fs.conf` 中加入 `fast_commit` 特性，使新建的 `/data` 支持 ext4 fast commit，改善频繁 `fsync` 时的元数据写入性能。 [参考](#0033-ext4-fast-commitpatch) |
-| [0034-enable-time-based-gc-trigger.patch](../patches/0034-enable-time-based-gc-trigger.patch) | <a id="desc-0034"></a>启用 Android 17 ART 已有的基于时间触发 GC 机制，降低 GC 频率与开销。（最明显的性能优化措施之一） [参考](#0034-enable-time-based-gc-triggerpatch) |
+| [0034-enable-time-based-gc-trigger.patch](../patches/0034-enable-time-based-gc-trigger.patch) | <a id="desc-0034"></a>启用 Android 17 ART 已有的基于时间触发的 GC 机制，降低 GC 频率与开销（最明显的性能优化措施之一）。 [参考](#0034-enable-time-based-gc-triggerpatch) |
 
 ## 体验优化
 
 | Patch 文件 | 作用 |
 |---|---|
-| [0012-display-density-mapping.patch](../patches/0012-display-density-mapping.patch) | 新增 vendor 显示密度配置，使 4K 分辨率下的 UI 文字元素大小与 1080p 保持一致的视觉比例。（否则高分屏看起来字太小） |
-| [0015-thermal-selinux-app-read.patch](../patches/0015-thermal-selinux-app-read.patch) | <a id="desc-0015"></a>允许普通应用（例如 AIDA64）直接读取硬件温度节点，无需任何特权。（为温度监测提供便利，不考虑本地热侧隐蔽信道） [参考](#0015-thermal-selinux-app-readpatch) |
-| [0017-wifi-validation-cn-urls.patch](../patches/0017-wifi-validation-cn-urls.patch) | <a id="desc-0017"></a>将 Wi-Fi 强制门户检测 URL 改为国内可访问的 Google 204 生成地址，避免默认探测被阻断时误报“无互联网连接”。 [参考](#0017-wifi-validation-cn-urlspatch) |
-| [0029-setupwizard-timezone-locale.patch](../patches/0029-setupwizard-timezone-locale.patch) | 在 SetupWizard 选择语言后，按国家/地区自动设置系统时区。（而不是恒为格林威治时间） |
-| [0031-boot-completed-led-status.patch](../patches/0031-boot-completed-led-status.patch) | <a id="desc-0031"></a>系统启动完成后更改板载 LED 策略：关闭原本担当 heartbeat 闪烁的蓝色 sys_led、让原本恒亮的绿色 net_led 进入 heartbeat。<br>\* 用于判断系统是否正常启动完成；蓝灯熄灭、绿灯从常亮改为心跳闪烁也能减少 LED 耗电。 [参考](#0031-boot-completed-led-statuspatch) |
+| [0012-display-density-mapping.patch](../patches/0012-display-density-mapping.patch) | 新增 vendor 显示密度配置，使 4K 分辨率下的 UI 文字元素大小与 1080p 保持一致的视觉比例（否则高分屏上的文字会显得太小）。 |
+| [0015-thermal-selinux-app-read.patch](../patches/0015-thermal-selinux-app-read.patch) | <a id="desc-0015"></a>允许普通应用（例如 AIDA64）直接读取硬件温度节点，无需任何特权（为温度监测提供便利，不考虑本地热侧隐蔽信道）。 [参考](#0015-thermal-selinux-app-readpatch) |
+| [0017-wifi-validation-cn-urls.patch](../patches/0017-wifi-validation-cn-urls.patch) | <a id="desc-0017"></a>将 Wi-Fi 强制门户检测 URL 改为国内可访问的 Google generate_204 地址，避免默认探测被阻断时误报“无互联网连接”。 [参考](#0017-wifi-validation-cn-urlspatch) |
+| [0029-setupwizard-timezone-locale.patch](../patches/0029-setupwizard-timezone-locale.patch) | 在 SetupWizard 选择语言后，按国家/地区自动设置系统时区，而不是始终使用格林尼治时间。 |
+| [0031-boot-completed-led-status.patch](../patches/0031-boot-completed-led-status.patch) | <a id="desc-0031"></a>系统启动完成后更改板载 LED 策略：关闭原本用作 heartbeat 闪烁的蓝色 sys_led，并让原本恒亮的绿色 net_led 进入 heartbeat 模式。<br>\* 该策略可用于判断系统是否正常启动完成；蓝灯熄灭、绿灯从常亮改为心跳闪烁，也能减少 LED 耗电。 [参考](#0031-boot-completed-led-statuspatch) |
 
 ---
 
