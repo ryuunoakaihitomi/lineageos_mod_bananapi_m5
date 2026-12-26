@@ -43,8 +43,9 @@ python3 "$SCRIPT_DIR/make_base_commits.py" \
 
 tar -cf - \
     --sort=name --numeric-owner \
-    --exclude='.git' \
-    --exclude='.repo' \
+    --anchored \
+    --exclude='*/.git' \
+    --exclude='*/.repo' \
     --exclude="$SOURCE_NAME/out" \
     --exclude="$SOURCE_NAME/scripts" \
     --exclude="$SOURCE_NAME/logs" \

@@ -62,6 +62,9 @@ export SOURCE_DATE_EPOCH=1797840684
 配置 ccache：
 
 ```bash
+export CCACHE_DIR="$HOME/.cache/ccache"
+rm -rf "$CCACHE_DIR"
+mkdir -p "$CCACHE_DIR"
 export USE_CCACHE=1
 export CCACHE_EXEC=/usr/bin/ccache
 ccache -M 40G
@@ -135,7 +138,7 @@ python3 "$PROJECT_ROOT/scripts/pack/merge_file.py" \
 ```bash
 mkdir -p "$(dirname "$LINEAGE_ROOT")"
 tar -xJf "$PROJECT_ROOT/lineage-24.0-source-$SNAPSHOT.tar.xz" -C "$(dirname "$LINEAGE_ROOT")"
-mv "$(dirname "$LINEAGE_ROOT")/lineage-24.0-source-$SNAPSHOT" "$LINEAGE_ROOT"
+mv -T "$(dirname "$LINEAGE_ROOT")/lineage-24.0-source-$SNAPSHOT" "$LINEAGE_ROOT"
 ```
 
 ### 提权自身脚本并应用补丁（在完成获取源代码两种方式其一之后执行）
