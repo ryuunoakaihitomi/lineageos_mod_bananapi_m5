@@ -20,8 +20,8 @@ OUT=out/target/product/m5_tab
 WORK=out/tf-image
 DTB=$WORK/dtb_fixed.img
 
-# 1. Build the base DTB.
-make dtbimage dtboimage -j"$(nproc)"
+# 1. Build the base DTB via soong_ui (no envsetup make function needed).
+build/soong/soong_ui.bash --make-mode dtbimage dtboimage -j"$(nproc)"
 
 # 2. Merge dtbo.img into dtb.img.
 rm -f /tmp/dtbo_final.* /tmp/dtb_final.img

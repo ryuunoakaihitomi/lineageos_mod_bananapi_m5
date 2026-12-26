@@ -9,8 +9,6 @@
 - [LineageOS 官方 m5_tab 构建文档](https://wiki.lineageos.org/devices/m5_tab/build/)
 - [AOSP 构建文档](https://source.android.google.cn/docs/setup/)
 
-与 LineageOS 官方文档不同，本项目**不构建 OTA 安装包**，而是编译 Android 各分区镜像后，用脚本组装单个 TF 卡整盘镜像；同时应用本项目的 36 个源码补丁，将源码固定到 2026-12-21 快照。
-
 ## 环境要求
 
 | 项目 | 要求 |
@@ -32,7 +30,7 @@ sudo apt-get update
 # gcc-aarch64-linux-gnu... U-Boot 离线构建用的交叉工具链
 
 sudo apt-get install -y \
-  bc bison build-essential ccache curl erofs-utils flex g++-multilib gcc-multilib \
+  bc bison build-essential ccache curl erofs-utils flex g++-15-multilib gcc-15-multilib \
   git git-lfs gnupg gperf imagemagick kmod protobuf-compiler python3 python3-protobuf \
   lib32readline-dev lib32z1-dev libdw-dev libelf-dev libgnutls28-dev lz4 \
   libsdl1.2-dev libssl-dev libxml2-16 libxml2-utils lzop pngcrush rsync schedtool \
@@ -54,9 +52,11 @@ export PATCH_DIR="$PROJECT_ROOT/patches"
 # 指定源码树和系统构建产物的存放路径：确保所在路径的分区有足够空间
 export LINEAGE_ROOT="/path/to/lineage"
 export TARGET_BOOTDEVICE=sdcard
-# 本次构建的源码快照（同步新快照时更新下面两行）
+# 本次构建的源码快照（同步新快照时更新下面三行）
 export SNAPSHOT=20261221
 export MANIFEST_REV=3fd98c2e792b4b9bd1f9af508f2ecae1fe8a2d3a
+# 源码快照同步时间（离线源码包无 .git，供 Kleaf/Bazel 与 U-Boot 构建读取时间戳）
+export SOURCE_DATE_EPOCH=1797840684
 ```
 
 配置 ccache：
@@ -109,6 +109,14 @@ repo sync -c -j4 --no-clone-bundle
 如果 `repo sync` 中途失败，直接重新执行同一条命令即可，通常重试几次就能完成。它会继续同步尚未完成的项目，已经同步好的项目不会重新下载，**不要删除 `$LINEAGE_ROOT` 或 `.repo/`。**如果多次重试仍卡在同一个项目或持续报网络错误，可以降低并发数（例如把 `-j4` 改为 `-j2` 或 `-j1`）后再试。
 
 源码拉取使用的镜像地址及失效后的修改方法见[镜像配置](MIRRORS.md)。
+
+开发者笔记：源码同步完成后、应用补丁或开始构建前，在此处备份源码树：
+
+```bash
+bash "$PROJECT_ROOT/scripts/pack/make_source_archive.sh"
+```
+
+在 `$PROJECT_ROOT` 下生成 `lineage-24.0-source-$SNAPSHOT.tar.xz`。
 
 ### 方式二：离线源码包（断网）
 

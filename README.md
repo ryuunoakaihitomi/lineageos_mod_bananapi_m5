@@ -11,7 +11,7 @@ Banana Pi M5 基于 LineageOS 24.0 的补丁集项目，并提供对应的构建
 - [`docs/FLASH.md`](docs/FLASH.md)：TF 卡刷写、Magisk 与 GApps 安装指引。
 - [`docs/PATCHES-INFO.md`](docs/PATCHES-INFO.md)：补丁说明文档。
 - [`scripts/build/`](scripts/build/)：公开构建流程所需的源码树内脚本。
-- [`scripts/pack/`](scripts/pack/)：源码包分片与合并脚本。
+- [`scripts/pack/`](scripts/pack/)：源码包备份、分片与合并脚本。
 - [`manifests/`](manifests/)：固定到 2026-12-21 源码快照的 repo 清单（[`m5-pinned-20261221.xml`](manifests/m5-pinned-20261221.xml) 与裸清单仓库 [`m5-manifests.git`](manifests/m5-manifests.git/)）。
 - [`downloads/fip/`](downloads/fip/)：U-Boot 离线构建所需的 FIP 固件仓库备份。
 

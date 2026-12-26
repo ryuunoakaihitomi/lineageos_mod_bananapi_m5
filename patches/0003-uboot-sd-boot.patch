@@ -95,3 +95,14 @@
  	/**
  	 * For blank emmc, part-type should be unknown.
  	 * But fastboot will not happy about this when
+--- a/hardware/amlogic/u-boot_build/collect-m5_binaries-git-refboard.sh
++++ b/hardware/amlogic/u-boot_build/collect-m5_binaries-git-refboard.sh
+@@ -138,7 +138,7 @@
+ # Replace the defconfig step in build_bl33.sh with a no-op
+ sed -i 's/make .*_defconfig.*/true/' "$TMP_GIT/fip/build_bl33.sh"
+ 
+-SOURCE_DATE_EPOCH=$(git -C "$UBOOT_SRC" log -1 --pretty=%ct HEAD)
++SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(git -C "$UBOOT_SRC" log -1 --pretty=%ct HEAD)}
+ export SOURCE_DATE_EPOCH
+ export TZ=UTC   # aml_encrypt's localtime() must interpret the frozen epoch as UTC
+ 

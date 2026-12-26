@@ -6,16 +6,16 @@
 
 | Patch 文件 | 作用 |
 |---|---|
-| [0001-m5-tf-boot-layout.patch](../patches/0001-m5-tf-boot-layout.patch) | 配置为通过纯 TF 卡启动，调整分区布局，为 GApps 预留必要空间。<br>\* S905X3 BootROM 的 FIP 偏移与 GPT 主表冲突，因此使用 MBR。<br>\* 移除 AVB/cache 分区，系统更新需重新刷写 TF 卡。 |
-| [0003-uboot-sd-boot.patch](../patches/0003-uboot-sd-boot.patch) | <a id="desc-0003"></a>配置 U-Boot 从 TF 卡启动的流程，实现基于 `boot_ok` 等空文件的启动控制标志。<br>\* 同时关闭 AVB/eMMC 访问，并恢复 recovery 串口输出。<br>\* 由于出现 CRC 错误，在 U-Boot 引导阶段降低 TF 卡时钟频率，以牺牲速度换取稳定性。<br>\* 较新版本的 binutils 会对 acs.elf 产生 RWX 段警告，追加 `--no-fatal-warnings` 以避免链接失败。 [参考](#0003-uboot-sd-bootpatch) |
+| [0001-m5-tf-boot-layout.patch](../patches/0001-m5-tf-boot-layout.patch) | 配置为通过纯 TF 卡启动，调整分区布局，为 GApps 预留必要空间。<br>\* S905X3 BootROM 的 FIP 偏移与 GPT 主表冲突，因此使用 MBR。<br>\* 移除 AVB/cache 分区，系统更新需重新刷写 TF 卡。<br>\* 允许 `SOURCE_DATE_EPOCH` 透传到 Ninja 环境，供无 `.git` 的离线源码包在 Kleaf/Bazel 构建时使用固定快照时间戳。 |
+| [0003-uboot-sd-boot.patch](../patches/0003-uboot-sd-boot.patch) | <a id="desc-0003"></a>配置 U-Boot 从 TF 卡启动的流程，实现基于 `boot_ok` 等空文件的启动控制标志。<br>\* 同时关闭 AVB/eMMC 访问，并恢复 recovery 串口输出。<br>\* 由于出现 CRC 错误，在 U-Boot 引导阶段降低 TF 卡时钟频率，以牺牲速度换取稳定性。<br>\* 较新版本的 binutils 会对 acs.elf 产生 RWX 段警告，追加 `--no-fatal-warnings` 以避免链接失败。<br>\* 离线源码包无 `.git` 时优先使用环境变量 `SOURCE_DATE_EPOCH`，避免收集脚本调用 `git log` 失败。 [参考](#0003-uboot-sd-bootpatch) |
 | [0004-raw-super-path.patch](../patches/0004-raw-super-path.patch) | <a id="desc-0004"></a>针对没有 by-name 符号链接的更简化 TF 卡分区布局，在 fs_mgr / first-stage init / recovery 的存储挂载层实现原始块设备路径兼容（用于 TF 卡读写适配）。 [参考](#0004-raw-super-pathpatch) |
 | [0005-raw-block-labels.patch](../patches/0005-raw-block-labels.patch) | 为简化的 TF 卡分区布局补充 SELinux 上下文，解决 init 标记 super 分区时被 SELinux 拒绝的问题，并消除相关拒绝日志。 |
 | [0006-seriallog-service.patch](../patches/0006-seriallog-service.patch) | 实现常驻串口日志输出服务（无 ADB 时可通过 TTL 串口实时读取日志流）。<br>\* `WITH_CONSOLE ?= true` 让 boot.img 内核命令行默认启用 console，避免内核和 init 在早期启动阶段没有输出，并补充服务启动前最初几秒的 dmesg 输出。 |
 | [0016-thermal-hal-ddr-sensor.patch](../patches/0016-thermal-hal-ddr-sensor.patch) | <a id="desc-0016"></a>Thermal HAL 配置 DDR 温度传感器并设置等级阈值（可通过 `adb shell dumpsys thermalservice \| grep ddr_thermal` 查看）。 [参考](#0016-thermal-hal-ddr-sensorpatch) |
-| [0019-firstboot-resize.patch](../patches/0019-firstboot-resize.patch) | 新增首次启动自动扩容服务：刷入不包含空分区内容的小体积 slim 镜像后，首次启动即可将 data 分区扩展到 TF 卡末尾，充分利用剩余空间。 |
+| [0019-firstboot-resize.patch](../patches/0019-firstboot-resize.patch) | 新增首次启动自动扩容服务：刷入不包含空分区内容的小体积紧密镜像后，首次启动即可将 data 分区扩展到 TF 卡末尾，充分利用剩余空间。 |
 | [0021-recovery-auto-adb.patch](../patches/0021-recovery-auto-adb.patch) | 进入 recovery 后自动加载用户 ADB 公钥并完成授权。<br>\* 修复 `/adb_keys` 悬空符号链接，确保公钥正常写入。<br>\* 删除“启用 ADB”菜单项。 |
 | [0024-recovery-apply-from-boot-partition.patch](../patches/0024-recovery-apply-from-boot-partition.patch) | 在 recovery 的“Apply update”菜单中新增“Choose from boot partition”选项，允许用户选择 boot 分区中存放的 zip 卡刷包（用于安装 GApps）。 |
-| [0025-firststage-recovery-ext4-resize.patch](../patches/0025-firststage-recovery-ext4-resize.patch) | <a id="desc-0025"></a>super 分区实现自动扩容：刷入 slim 镜像后，在首次启动及 recovery 中将 product、system_ext 扩展到完整大小（提供 GApps 安装所需空间）。 [参考](#0025-firststage-recovery-ext4-resizepatch) |
+| [0025-firststage-recovery-ext4-resize.patch](../patches/0025-firststage-recovery-ext4-resize.patch) | <a id="desc-0025"></a>super 分区实现自动扩容：刷入紧密镜像后，在首次启动及 recovery 中将 product、system_ext 扩展到完整大小（提供 GApps 安装所需空间）。 [参考](#0025-firststage-recovery-ext4-resizepatch) |
 | [0028-preinstall-termoneplus.patch](../patches/0028-preinstall-termoneplus.patch) | <a id="desc-0028"></a>系统预装 TermOne Plus 终端，需要额外拉取 packages/apps/TermOnePlus 源码。 [参考](#0028-preinstall-termonepluspatch) |
 | [0030-stay-awake-default-off.patch](../patches/0030-stay-awake-default-off.patch) | 开发者选项“不锁定屏幕（Stay awake）”默认值改为 `false`，并修复 PowerManagerService，使开启该选项后屏幕保持常亮，而非超时变暗。<br>\* 按原先的行为，充电时开启该选项会使屏幕一直保持点亮（超时后仅变暗），容易让人忽略设备不会自动锁定这一情况，存在安全隐患。 |
 | [0036-project-info.patch](../patches/0036-project-info.patch) | 在“关于本机 → 法律信息”列表及 recovery 的版本信息小标题中添加本项目信息。 |

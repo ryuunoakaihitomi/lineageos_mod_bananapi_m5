@@ -82,14 +82,15 @@ dd if="$SUPER_SLIM" of="$SLIM" bs=1M seek=$((P3_START / 2048)) conv=notrunc
 truncate -s "$KEEP_BYTES" "$SLIM"
 python3 "$SCRIPT_DIR/slim_image.py" mark-fresh "$SLIM"
 
-# 4. Compress the deliverable and write its checksum
+# 4. Compress the deliverable and write its checksum (basename only, so
+#    `cd out/tf-image && sha256sum -c SHA256SUMS` works)
 rm -f "$FINAL" "$WORK/SHA256SUMS"
 xz -9e -T0 -c "$SLIM" > "$FINAL"
-sha256sum "$FINAL" > "$WORK/SHA256SUMS"
+(cd "$WORK" && sha256sum "${FINAL##*/}" > SHA256SUMS)
 
 # 5. Remove raw intermediates; keep only the final xz and SHA256SUMS
 rm -f "$FULL" "$SLIM" "$SUPER" "$SUPER_SLIM" "$DTB" \
-    "$WORK/mbr.sfdisk"
+      "$WORK/mbr.sfdisk" "$WORK/SHA256SUMS.slim" "$WORK/SHA256SUMS.full"
 rm -rf "$MNT"
 ls -lh "$FINAL" "$WORK/SHA256SUMS"
 cat "$WORK/SHA256SUMS"

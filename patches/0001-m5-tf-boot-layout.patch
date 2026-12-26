@@ -23,7 +23,7 @@
  
  ## Properties
  TARGET_SYSTEM_EXT_PROP += $(DEVICE_PATH)/system_ext.prop
-@@ -47,3 +54,18 @@
+@@ -47,3 +54,22 @@
  
  ## Include the proprietary BoardConfig makefile
  include vendor/bananapi/m5/BoardConfigVendor.mk
@@ -42,6 +42,10 @@
 +# BOARD_PRODUCTIMAGE_PARTITION_SIZE and BOARD_PRODUCTIMAGE_PARTITION_RESERVED_SIZE
 +# are mutually exclusive; the explicit 2.5 GiB partition size above wins.
 +BOARD_PRODUCTIMAGE_PARTITION_RESERVED_SIZE :=
++
++# Allow SOURCE_DATE_EPOCH through Soong's filtered Ninja environment for
++# offline source archives without .git (Kleaf/Bazel workspace status).
++BUILD_BROKEN_NINJA_USES_ENV_VARS += SOURCE_DATE_EPOCH
 --- a/device/bananapi/m5/build/tasks/factory.mk
 +++ b/device/bananapi/m5/build/tasks/factory.mk
 @@ -4,6 +4,10 @@
