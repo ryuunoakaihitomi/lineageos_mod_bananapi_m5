@@ -8,6 +8,7 @@ Outputs inside --output-dir:
 
 Usage:
   python3 split_file.py FILE --output-dir DIR
+  python3 split_file.py FILE --output-dir DIR --chunk-size-bytes 2146009088 --force
   python3 split_file.py FILE --output-dir DIR --chunk-size-mib 1024 --force
 """
 from __future__ import annotations
@@ -36,10 +37,17 @@ def main() -> int:
         required=True,
         help="directory for parts and metadata",
     )
-    ap.add_argument(
+    chunk_group = ap.add_mutually_exclusive_group()
+    chunk_group.add_argument(
+        "--chunk-size-bytes",
+        type=int,
+        default=None,
+        help="part size in bytes",
+    )
+    chunk_group.add_argument(
         "--chunk-size-mib",
         type=int,
-        default=DEFAULT_CHUNK_MIB,
+        default=None,
         help=f"part size in MiB (default: {DEFAULT_CHUNK_MIB})",
     )
     ap.add_argument(
@@ -58,10 +66,18 @@ def main() -> int:
         print(f"file not found: {input_path}", file=sys.stderr)
         return 2
 
-    chunk_bytes = args.chunk_size_mib * 1024 * 1024
+    if args.chunk_size_bytes is not None:
+        chunk_bytes = args.chunk_size_bytes
+        chunk_label = f"{chunk_bytes} bytes"
+    elif args.chunk_size_mib is not None:
+        chunk_bytes = args.chunk_size_mib * 1024 * 1024
+        chunk_label = f"{args.chunk_size_mib} MiB"
+    else:
+        chunk_bytes = DEFAULT_CHUNK_MIB * 1024 * 1024
+        chunk_label = f"{DEFAULT_CHUNK_MIB} MiB"
     if chunk_bytes <= 0:
         print(
-            f"invalid --chunk-size-mib {args.chunk_size_mib}: part size must be > 0",
+            f"invalid part size {chunk_bytes}: part size must be > 0",
             file=sys.stderr,
         )
         return 2
@@ -161,7 +177,7 @@ def main() -> int:
     print(f"file:    {input_path}")
     print(f"size:    {input_size} bytes")
     print(f"sha256:  {input_sha256}")
-    print(f"parts:   {part_count} x <= {chunk_bytes} bytes ({args.chunk_size_mib} MiB)")
+    print(f"parts:   {part_count} x <= {chunk_bytes} bytes ({chunk_label})")
     print(f"output:  {out_dir}")
     return 0
 

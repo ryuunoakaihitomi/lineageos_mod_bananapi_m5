@@ -1,6 +1,6 @@
 # 源码包处理操作
 
-GitHub Releases 单个附件大小上限为 2 GiB。发布较大的源码归档时，使用 `scripts/pack/` 下的两个通用 Python 脚本进行分片与还原；脚本只依赖 Python 3 标准库，默认分片大小为 1900 MiB。
+GitHub Releases 单个附件大小上限为 2 GiB。发布较大的源码归档时，使用 `scripts/pack/` 下的两个通用 Python 脚本进行分片与还原；脚本只依赖 Python 3 标准库，默认分片大小为 1900 MiB。发布到 GitHub Release 时，建议使用 `--chunk-size-bytes 2146009088`（即 `2 GiB - 1440 KiB`），为单个附件上限留出 1440 KiB 余量。
 
 以下命令默认在项目根目录执行；如果不在项目根目录，请把 `scripts/pack/...` 换成实际脚本路径。
 
@@ -56,7 +56,8 @@ python3 scripts/pack/split_file.py \
 
 常用选项：
 
-- `--chunk-size-mib N`：每片大小（MiB），默认 `1900`；必须大于 0。
+- `--chunk-size-bytes N`：每片大小（字节）；必须大于 0。发布到 GitHub Release 时建议使用 `2146009088`（`2 GiB - 1440 KiB`）。
+- `--chunk-size-mib N`：每片大小（MiB），默认 `1900`；必须大于 0。与 `--chunk-size-bytes` 互斥。
 - `--sha256 <HEX>`：指定原归档 SHA256，拆分时顺带校验，不匹配则失败。
 - `--force`：覆盖输出目录中已有的同名分片、`.parts.json` 和 `SHA256SUMS`；不加时遇到已有输出会拒绝执行。
 - `--output-dir DIR`：分片输出目录（必填）。

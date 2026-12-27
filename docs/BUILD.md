@@ -53,10 +53,10 @@ export PATCH_DIR="$PROJECT_ROOT/patches"
 export LINEAGE_ROOT="/path/to/lineage"
 export TARGET_BOOTDEVICE=sdcard
 # 本次构建的源码快照（同步新快照时更新下面三行）
-export SNAPSHOT=20261221
-export MANIFEST_REV=3fd98c2e792b4b9bd1f9af508f2ecae1fe8a2d3a
+export SNAPSHOT=20261227
+export MANIFEST_REV=8f356505caa78b546c340518978649783a28ff89
 # 源码快照同步时间（离线源码包无 .git，供 Kleaf/Bazel 与 U-Boot 构建读取时间戳）
-export SOURCE_DATE_EPOCH=1797840684
+export SOURCE_DATE_EPOCH=1798370406
 ```
 
 配置 ccache：
