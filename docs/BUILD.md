@@ -206,6 +206,7 @@ bash scripts/build/build_uboot_offline.sh "$LINEAGE_ROOT"
 
 make bootimage recoveryimage vendorimage systemimage system_dlkmimage superimage -j"$(nproc)"
 
+sudo -v
 bash scripts/build/package_tf_image.sh
 ```
 
