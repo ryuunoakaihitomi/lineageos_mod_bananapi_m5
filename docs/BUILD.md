@@ -44,6 +44,8 @@ sudo apt-get install -y \
 
 **以下命令都在同一个 shell 中执行；新开终端需要在此处重新执行。**
 
+执行命令中所有以 `/path/to/` 开头的路径均为示例占位路径，请自行替换为实际指定路径。
+
 ```bash
 # 按本项目实际路径修改
 export PROJECT_ROOT="/path/to/project"
@@ -53,16 +55,17 @@ export PATCH_DIR="$PROJECT_ROOT/patches"
 export LINEAGE_ROOT="/path/to/lineage"
 export TARGET_BOOTDEVICE=sdcard
 # 本次构建的源码快照（同步新快照时更新下面三行）
-export SNAPSHOT=20261227
-export MANIFEST_REV=8f356505caa78b546c340518978649783a28ff89
+export SNAPSHOT=20261228
+export MANIFEST_REV=0b2e38d354f1f93c0bde7cbb4e42e02ef4ebde79
 # 源码快照同步时间（离线源码包无 .git，供 Kleaf/Bazel 与 U-Boot 构建读取时间戳）
-export SOURCE_DATE_EPOCH=1798370406
+export SOURCE_DATE_EPOCH=1798462733
 ```
 
 配置 ccache：
 
 ```bash
-export CCACHE_DIR="$HOME/.cache/ccache"
+# ccache 缓存目录可按需更改位置（例如改到其他分区）
+export CCACHE_DIR="/path/to/ccache_dir"
 rm -rf "$CCACHE_DIR"
 mkdir -p "$CCACHE_DIR"
 export USE_CCACHE=1
@@ -100,7 +103,7 @@ mkdir -p "$LINEAGE_ROOT"
 cd "$LINEAGE_ROOT"
 
 repo init \
-  --repo-url=https://mirrors.tuna.tsinghua.edu.cn/git/git-repo \
+  --repo-url=https://mirrors.bfsu.edu.cn/git/git-repo \
   -u "file://$PROJECT_ROOT/manifests/m5-manifests.git" \
   -b "$MANIFEST_REV" \
   -m "m5-pinned-$SNAPSHOT.xml" \

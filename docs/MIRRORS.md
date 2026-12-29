@@ -4,12 +4,12 @@
 
 | 用途 | 当前地址 | 配置位置 |
 |---|---|---|
-| `repo` 工具源码 | `https://mirrors.tuna.tsinghua.edu.cn/git/git-repo` | [`docs/BUILD.md`](BUILD.md) 中 `repo init --repo-url=...` |
-| AOSP 项目（`aosp` remote） | `https://mirrors.tuna.tsinghua.edu.cn/git/AOSP` | [`manifests/m5-pinned-20261227.xml`](../manifests/m5-pinned-20261227.xml) 的 `<remote name="aosp" fetch="...">` |
-| LineageOS 项目（默认 `lineage` remote） | `https://mirrors.tuna.tsinghua.edu.cn/git/lineageOS/` | [`manifests/m5-pinned-20261227.xml`](../manifests/m5-pinned-20261227.xml) 的 `<remote name="lineage" fetch="...">` |
-| GitHub 项目（`github` remote） | `https://github.com/` | [`manifests/m5-pinned-20261227.xml`](../manifests/m5-pinned-20261227.xml) 的 `<remote name="github" fetch="...">` |
-| TheMuppets 设备厂商仓库（`muppets` remote） | `https://gh-proxy.com/https://github.com/TheMuppets` | [`manifests/m5-pinned-20261227.xml`](../manifests/m5-pinned-20261227.xml) 的 `<remote name="muppets" fetch="...">` |
-| TermOnePlus（`termoneplus` remote） | `https://gitlab.com/termapps` | [`manifests/m5-pinned-20261227.xml`](../manifests/m5-pinned-20261227.xml) 的 `<remote name="termoneplus" fetch="...">` |
+| `repo` 工具源码 | `https://mirrors.bfsu.edu.cn/git/git-repo` | [`docs/BUILD.md`](BUILD.md) 中 `repo init --repo-url=...` |
+| AOSP 项目（`aosp` remote） | `https://mirrors.bfsu.edu.cn/git/AOSP` | [`manifests/m5-pinned-20261228.xml`](../manifests/m5-pinned-20261228.xml) 的 `<remote name="aosp" fetch="...">` |
+| LineageOS 项目（默认 `lineage` remote） | `https://mirrors.bfsu.edu.cn/git/lineageOS/` | [`manifests/m5-pinned-20261228.xml`](../manifests/m5-pinned-20261228.xml) 的 `<remote name="lineage" fetch="...">` |
+| GitHub 项目（`github` remote） | `https://github.com/` | [`manifests/m5-pinned-20261228.xml`](../manifests/m5-pinned-20261228.xml) 的 `<remote name="github" fetch="...">` |
+| TheMuppets 设备厂商仓库（`muppets` remote） | `https://gh-proxy.com/https://github.com/TheMuppets` | [`manifests/m5-pinned-20261228.xml`](../manifests/m5-pinned-20261228.xml) 的 `<remote name="muppets" fetch="...">` |
+| TermOnePlus（`termoneplus` remote） | `https://gitlab.com/termapps` | [`manifests/m5-pinned-20261228.xml`](../manifests/m5-pinned-20261228.xml) 的 `<remote name="termoneplus" fetch="...">` |
 
 常见上游地址：
 
@@ -24,25 +24,25 @@ Manifest 中的 `fetch` 地址会与项目 `name` 拼接成实际仓库 URL（�
 
 需要修改的文件和对应的 `remote`：
 
-- [`manifests/m5-pinned-20261227.xml`](../manifests/m5-pinned-20261227.xml)：
-  - `aosp`：AOSP 平台项目（当前使用 TUNA 的 AOSP 镜像）
-  - `lineage`：默认 remote，大部分 LineageOS 项目使用该地址（当前使用 TUNA 的 LineageOS 镜像）
+- [`manifests/m5-pinned-20261228.xml`](../manifests/m5-pinned-20261228.xml)：
+  - `aosp`：AOSP 平台项目（当前使用 BFSU 的 AOSP 镜像）
+  - `lineage`：默认 remote，大部分 LineageOS 项目使用该地址（当前使用 BFSU 的 LineageOS 镜像）
   - `github`：6 个 LineageOS 的 GitHub 项目；如 GitHub 无法访问，可改为可用的 GitHub 镜像/代理基础地址
   - `muppets`：2 个 TheMuppets 设备厂商仓库（当前通过 gh-proxy.com 访问 GitHub）
   - `termoneplus`：TermOnePlus 仓库（当前在 GitLab）
   - `private`：清单声明但当前没有项目使用，可不改
 
-修改 [`manifests/m5-pinned-20261227.xml`](../manifests/m5-pinned-20261227.xml) 后，还需要把它提交到裸清单仓库 [`manifests/m5-manifests.git`](../manifests/m5-manifests.git/)，因为构建文档中的 `repo init` 实际使用的是该仓库指定 commit 中的清单，而不是直接读取单独的文件：
+修改 [`manifests/m5-pinned-20261228.xml`](../manifests/m5-pinned-20261228.xml) 后，还需要把它提交到裸清单仓库 [`manifests/m5-manifests.git`](../manifests/m5-manifests.git/)，因为构建文档中的 `repo init` 实际使用的是该仓库指定 commit 中的清单，而不是直接读取单独的文件：
 
 ```bash
 cd "$PROJECT_ROOT"
 
 TMP_DIR=$(mktemp -d)
 git clone manifests/m5-manifests.git "$TMP_DIR/m5-manifests"
-cp manifests/m5-pinned-20261227.xml "$TMP_DIR/m5-manifests/m5-pinned-20261227.xml"
+cp manifests/m5-pinned-20261228.xml "$TMP_DIR/m5-manifests/m5-pinned-20261228.xml"
 cd "$TMP_DIR/m5-manifests"
 
-git add m5-pinned-20261227.xml
+git add m5-pinned-20261228.xml
 git -c user.name="Mirror Maintainer" -c user.email="maintainer@example.com" \
     commit -m "Update source mirrors"
 
@@ -64,7 +64,7 @@ export MANIFEST_REV=...
 
 ```bash
 repo init \
-  --repo-url=https://mirrors.tuna.tsinghua.edu.cn/git/git-repo \
+  --repo-url=https://mirrors.bfsu.edu.cn/git/git-repo \
   ...
 ```
 

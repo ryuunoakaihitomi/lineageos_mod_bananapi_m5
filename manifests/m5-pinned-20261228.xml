@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   Pinned LineageOS 24.0 manifest for the BPI-M5 TF-boot project.
-  Source snapshot: 2026-12-27T11:20:06Z (PATCH-BASE-COMMITS.txt).
-  All 1279 projects are pinned to exact commit IDs; do not track moving branches.
+  Source snapshot: 2026-12-28T12:58:53Z (PATCH-BASE-COMMITS.txt).
+  All 1280 projects are pinned to exact commit IDs; do not track moving branches.
 -->
 <manifest>
-  <remote name="aosp" fetch="https://mirrors.tuna.tsinghua.edu.cn/git/AOSP" review="android-review.googlesource.com" revision="refs/tags/android-17.0.0_r1"/>
+  <remote name="aosp" fetch="https://mirrors.bfsu.edu.cn/git/AOSP" review="android-review.googlesource.com" revision="refs/tags/android-17.0.0_r1"/>
   <remote name="github" fetch="https://github.com/" review="review.lineageos.org"/>
-  <remote name="lineage" fetch="https://mirrors.tuna.tsinghua.edu.cn/git/lineageOS/" review="review.lineageos.org"/>
+  <remote name="lineage" fetch="https://mirrors.bfsu.edu.cn/git/lineageOS/" review="review.lineageos.org"/>
   <remote name="muppets" fetch="https://gh-proxy.com/https://github.com/TheMuppets" revision="lineage-24.0"/>
   <remote name="private" fetch="ssh://git@github.com"/>
   <remote name="termoneplus" fetch="https://gitlab.com/termapps"/>
   
   <default remote="lineage" revision="refs/heads/lineage-24.0" sync-j="4" sync-c="true"/>
   
-  <project name="LineageOS/android" path="android" revision="8f999e214b9134cad51f34ff78ac62cb9c1db8a1" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0"/>
+  <project name="LineageOS/android" path="android" revision="ab90dc853a5a82f35d2ac31d52125b41740fb4df" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0"/>
   <project name="LineageOS/android_art" path="art" revision="747707d6ce1c145f2249f120c692e0aeb2b8a257" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk"/>
   <project name="LineageOS/android_bionic" path="bionic" revision="ff3bb041547924ac1a7504e4b3bd3ea18169ca2f" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk"/>
   <project name="LineageOS/android_bootable_deprecated-ota" path="bootable/deprecated-ota" revision="a60893a68b92701ff76b366c44910915c5f1fed4" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk-arsp-ag-sot,pdk-arsp-common,pdk-cw"/>
@@ -29,9 +29,9 @@
   </project>
   <project name="LineageOS/android_build_soong" path="build/soong" revision="e25cd8c9937ec7a739a209a310986064d4785dce" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk,sysui-studio,tradefed"/>
   <project name="LineageOS/android_development" path="development" revision="9b4db301ff47a64c70f10d02e43b35b661838c98" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="developers,pdk-cw-fs,pdk-fs,sysui-studio"/>
-  <project name="LineageOS/android_device_amlogic_common" path="device/amlogic/common" revision="688a19590ddcbfa4608c273b28d77a3935b5fb0f" upstream="lineage-24.0" dest-branch="lineage-24.0" groups="local::m5"/>
-  <project name="LineageOS/android_device_amlogic_g12-common" path="device/amlogic/g12-common" revision="c31517500f13a1211161c25d9869beefd58c7cd6" upstream="lineage-24.0" dest-branch="lineage-24.0" groups="local::m5"/>
-  <project name="LineageOS/android_device_amlogic_sepolicy" path="device/amlogic/sepolicy" revision="8d53ed9bdac446b61dae31087cf6f66b335d156a" upstream="lineage-24.0" dest-branch="lineage-24.0" groups="local::m5"/>
+  <project name="LineageOS/android_device_amlogic_common" path="device/amlogic/common" revision="77d173f890b218723e3b1b09ba5dd3abb4b81432" upstream="lineage-24.0" dest-branch="lineage-24.0" groups="local::m5"/>
+  <project name="LineageOS/android_device_amlogic_g12-common" path="device/amlogic/g12-common" revision="410e9fb4ecb7afad9e09378e03152e00eb1f2ec2" upstream="lineage-24.0" dest-branch="lineage-24.0" groups="local::m5"/>
+  <project name="LineageOS/android_device_amlogic_sepolicy" path="device/amlogic/sepolicy" revision="4ca9883a306409d9a4e7e058eddb548a17fcb061" upstream="lineage-24.0" dest-branch="lineage-24.0" groups="local::m5"/>
   <project name="LineageOS/android_device_bananapi_m5" path="device/bananapi/m5" revision="322caec7c9aabd5146a9af6ad2437cc8794da445" upstream="lineage-24.0" dest-branch="lineage-24.0" groups="local::m5"/>
   <project name="LineageOS/android_device_bananapi_m5_tab" path="device/bananapi/m5_tab" revision="65b7423943430ab6e008ffa5f255349a71074a76" upstream="lineage-24.0" dest-branch="lineage-24.0" groups="local::m5"/>
   <project name="LineageOS/android_device_generic_car" path="device/generic/car" revision="ac1078dc4d5cf484503df4a1c5b607805544722c" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk"/>
@@ -39,7 +39,7 @@
   <project name="LineageOS/android_device_generic_goldfish" path="device/generic/goldfish" revision="6efd5b01f89f585edd0fa1c8076f06ca731b7b0d" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk"/>
   <project name="LineageOS/android_device_google_atv" path="device/google/atv" revision="dfc2c1e2f341d2b75abc36d4c28ac41786cf8d9d" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="broadcom_pdk,device,generic_fs,pdk"/>
   <project name="LineageOS/android_device_google_car" path="device/google_car" revision="cb434f2e702d45c3942eabaa00b09eb9a9744db9" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="device,pdk"/>
-  <project name="LineageOS/android_device_lineage_atv" path="device/lineage/atv" revision="a627d81a834319e5068560b064714bdbb32522e0" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" remote="github"/>
+  <project name="LineageOS/android_device_lineage_atv" path="device/lineage/atv" revision="9883a8f7fb971e919fb3c1104f068ff155ae4aa0" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" remote="github"/>
   <project name="LineageOS/android_device_lineage_car" path="device/lineage/car" revision="8095b1eb352dec067adfedf892d14d06295c2d13" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0"/>
   <project name="LineageOS/android_device_lineage_sepolicy" path="device/lineage/sepolicy" revision="d6071a6cf321eb14fbab96b9c2910ea5eccb5baa" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0"/>
   <project name="LineageOS/android_device_qcom_sepolicy" path="device/qcom/sepolicy" revision="a8385f33b31aac5ba7f001413f4d67c7c9bf632e" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="qcom,qssi"/>
@@ -48,7 +48,7 @@
   <project name="LineageOS/android_device_qcom_sepolicy_vndr" path="device/qcom/sepolicy_vndr/sm8450" revision="5bf4b52b1c28db151f9550eaf17eb9876c5ba063" upstream="lineage-24.0-caf-sm8450" dest-branch="lineage-24.0-caf-sm8450" groups="qcom,waipio-vendor"/>
   <project name="LineageOS/android_device_qcom_sepolicy_vndr" path="device/qcom/sepolicy_vndr/sm8550" revision="3246964ec405f5c7f9c6aa15e7331b4de1c04bbc" upstream="lineage-24.0-caf-sm8550" dest-branch="lineage-24.0-caf-sm8550" groups="kailua-vendor,qcom"/>
   <project name="LineageOS/android_device_qcom_sepolicy_vndr" path="device/qcom/sepolicy_vndr/sm8650" revision="d2c4e54d56fe2d78de8c023ef70ba78da1ec7899" upstream="lineage-24.0-caf-sm8650" dest-branch="lineage-24.0-caf-sm8650" groups="lanai-vendor,qcom"/>
-  <project name="LineageOS/android_device_qcom_sepolicy_vndr" path="device/qcom/sepolicy_vndr/sm8750" revision="7b795876df6895b0792710829ec772613f8c83da" upstream="lineage-24.0-caf-sm8750" dest-branch="lineage-24.0-caf-sm8750" groups="pakala-vendor,qcom"/>
+  <project name="LineageOS/android_device_qcom_sepolicy_vndr" path="device/qcom/sepolicy_vndr/sm8750" revision="5b469acac4a4a6487756bd67c6f1eb4f9ee2ed9d" upstream="lineage-24.0-caf-sm8750" dest-branch="lineage-24.0-caf-sm8750" groups="pakala-vendor,qcom"/>
   <project name="LineageOS/android_device_qcom_sepolicy_vndr" path="device/qcom/sepolicy_vndr/sm8850" revision="5a826d9c875e89806551cd736e21cfaf48b4d184" upstream="lineage-24.0-caf-sm8850" dest-branch="lineage-24.0-caf-sm8850" groups="kaanapali-vendor,qcom"/>
   <project name="LineageOS/android_external_aac" path="external/aac" revision="17e6fce899d5d771b63445b587ef53e72175253a" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk"/>
   <project name="LineageOS/android_external_ant-wireless_hidl" path="external/ant-wireless/hidl" revision="ce589dc08e4215b063bfac73eb7b9b52cf46d944" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="qcom,qssi"/>
@@ -104,6 +104,7 @@
   <project name="LineageOS/android_frameworks_native" path="frameworks/native" revision="2366c0f273df2d37a667e96c1c267d3459bf4568" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk,sysui-studio"/>
   <project name="LineageOS/android_frameworks_opt_car_services" path="frameworks/opt/car/services" revision="4f323bff6b3c971f98773e0b6490334fcf6a2176" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk-cw-fs,pdk-fs"/>
   <project name="LineageOS/android_frameworks_opt_telephony" path="frameworks/opt/telephony" revision="3e3411c08a55b32f42dd5d7cbcd10bc33c12f705" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk,sysui-studio"/>
+  <project name="LineageOS/android_hardware_amlogic" path="hardware/amlogic" revision="b6200ec73f035756a334d94f99b8a4e1f9c9c1a7" upstream="lineage-24.0" dest-branch="lineage-24.0" groups="local::m5"/>
   <project name="LineageOS/android_hardware_amlogic_tools_dtbtool" path="hardware/amlogic/tools/dtbtool" revision="7290c59d23f5a43fc89bd7e387fa571fa1f3bfd5" upstream="lineage-24.0" dest-branch="lineage-24.0" groups="local::m5"/>
   <project name="LineageOS/android_hardware_amlogic_tools_imagepacker" path="hardware/amlogic/tools/imagepacker" revision="f73dc60d59746c5d9d7cc3eeda7b17aea1d9b529" upstream="lineage-24.0" dest-branch="lineage-24.0" groups="local::m5"/>
   <project name="LineageOS/android_hardware_amlogic_tools_respacker" path="hardware/amlogic/tools/respacker" revision="0f5f7536e6dd3a5105099ba662875a163b6eeb83" upstream="lineage-24.0" dest-branch="lineage-24.0" groups="local::m5"/>
@@ -118,7 +119,7 @@
   <project name="LineageOS/android_hardware_interfaces" path="hardware/interfaces" revision="a0221f11248a924532444fc7de85d41998b9fe1e" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk,sysui-studio"/>
   <project name="LineageOS/android_hardware_knowles_athletico_sound_trigger_hal" path="hardware/knowles/athletico/sound_trigger_hal" revision="16e4d7f6d3201905f103d36ff7195d9e21ce1671" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="coral"/>
   <project name="LineageOS/android_hardware_libhardware" path="hardware/libhardware" revision="d7f13275b6a210f56110b46609a2e83b2feccd99" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk"/>
-  <project name="LineageOS/android_hardware_lineage_compat" path="hardware/lineage/compat" revision="f94b92825fe40b51ad03cc000abea3405ed148f4" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0"/>
+  <project name="LineageOS/android_hardware_lineage_compat" path="hardware/lineage/compat" revision="980cca9f2903c028a4b8d2031c68354386107898" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0"/>
   <project name="LineageOS/android_hardware_lineage_generic-ims" path="hardware/lineage/generic-ims" revision="12db0c061efb08f9ea477a71d5d866c80771150f" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0"/>
   <project name="LineageOS/android_hardware_lineage_interfaces" path="hardware/lineage/interfaces" revision="17defbdde35213d2fe2cb64815b128b0b690b10f" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0"/>
   <project name="LineageOS/android_hardware_nxp_nfc" path="hardware/nxp/nfc" revision="0b8bf91ca3a41a207ccb7429a553dac771433ca2" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk"/>
@@ -186,17 +187,17 @@
   <project name="LineageOS/android_libcore" path="libcore" revision="13a47e53a9ac5072e65580636d4d002935e80294" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk,sysui-studio"/>
   <project name="LineageOS/android_lineage-sdk" path="lineage-sdk" revision="68ee4b71803d1d9174604ac2ecd58dd73a6d5457" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0"/>
   <project name="LineageOS/android_packages_apps_Aperture" path="packages/apps/Aperture" revision="767ab91bf6cb1f77928752f24994a6deede6467e" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0"/>
-  <project name="LineageOS/android_packages_apps_AudioFX" path="packages/apps/AudioFX" revision="45ee08da9b2b486b711223c465ff291b9e8537fc" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0"/>
+  <project name="LineageOS/android_packages_apps_AudioFX" path="packages/apps/AudioFX" revision="df26b1d90a93cb7537616a1c8bdfb60791f21861" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0"/>
   <project name="LineageOS/android_packages_apps_Backgrounds" path="packages/apps/Backgrounds" revision="b087d2df6601aa25939e654028321bb59857d12e" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0"/>
   <project name="LineageOS/android_packages_apps_Camelot" path="packages/apps/Camelot" revision="d272dd46cb4b9444d5e2a8473989284e827a5891" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0"/>
-  <project name="LineageOS/android_packages_apps_Canvas" path="packages/apps/Canvas" revision="a0c0583bfd22491c5c4bde7fdf516d135652b9ac" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0"/>
+  <project name="LineageOS/android_packages_apps_Canvas" path="packages/apps/Canvas" revision="73da91ffec732d8b97795fe0c23a0874c6efc08f" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0"/>
   <project name="LineageOS/android_packages_apps_Car_Settings" path="packages/apps/Car/Settings" revision="803cf48af7c2d2b5be18c59470a3c44bb5afe681" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk-cw-tvc,pdk-fs"/>
   <project name="LineageOS/android_packages_apps_Car_SystemUI" path="packages/apps/Car/SystemUI" revision="7d57597c4c292edf00d3b1b2f39bbb9a203aa895" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk-cw-tvc,pdk-fs"/>
   <project name="LineageOS/android_packages_apps_Catapult" path="packages/apps/Catapult" revision="3c70bc9d4828c3c48d34bdabfc6ba275632f1663" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0"/>
   <project name="LineageOS/android_packages_apps_CellBroadcastReceiver" path="packages/apps/CellBroadcastReceiver" revision="a634487643ddc8061924ee925e78041c11ba88f6" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk-cw-fs,pdk-fs"/>
   <project name="LineageOS/android_packages_apps_Contacts" path="packages/apps/Contacts" revision="117939bb307da6953448ee26d08f65a2526862c9" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk-fs"/>
   <project name="LineageOS/android_packages_apps_ContactsPicker" path="packages/apps/ContactsPicker" revision="dcc20ec72ebfce794c7a2f72bf57cc46b8ab3261" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk-fs"/>
-  <project name="LineageOS/android_packages_apps_DeskClock" path="packages/apps/DeskClock" revision="f2a918d77ff90be2c18c4dfed8c09ab1b12781fb" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk-fs"/>
+  <project name="LineageOS/android_packages_apps_DeskClock" path="packages/apps/DeskClock" revision="3061ca2ac906e84a4bb53cf900efca96a2c2c09d" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk-fs"/>
   <project name="LineageOS/android_packages_apps_Dialer" path="packages/apps/Dialer" revision="2ef6b575d85f33217522b6eac1c71ce9c6bba126" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk-fs"/>
   <project name="LineageOS/android_packages_apps_DocumentsUI" path="packages/apps/DocumentsUI" revision="cea3511fdc7d3b0856dfbff667da6577f3d6b646" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk-cw-fs,pdk-fs" remote="github"/>
   <project name="LineageOS/android_packages_apps_EmergencyInfo" path="packages/apps/EmergencyInfo" revision="fc80d6936e5c97803e12cd8638c9f207d525a598" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk-fs"/>
@@ -257,7 +258,7 @@
   <project name="LineageOS/android_packages_providers_DownloadProvider" path="packages/providers/DownloadProvider" revision="9d71ba7216c124d8a981d5271bce9a9db086bb11" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk-cw-fs,pdk-fs"/>
   <project name="LineageOS/android_packages_providers_MediaProvider" path="packages/providers/MediaProvider" revision="61d7a059854cf2f96b67227917ae54cb1332fce9" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk-cw-fs,pdk-fs,sysui-studio"/>
   <project name="LineageOS/android_packages_providers_TelephonyProvider" path="packages/providers/TelephonyProvider" revision="2920c39ec8af09d2ca35e983f4ef85bda27d3bf2" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk-cw-fs,pdk-fs"/>
-  <project name="LineageOS/android_packages_resources_devicesettings" path="packages/resources/devicesettings" revision="2ce5243cdf6c5d06f73404081631fa316488cc08" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0"/>
+  <project name="LineageOS/android_packages_resources_devicesettings" path="packages/resources/devicesettings" revision="09136542ccc9faf38298d2d6e485be90890a7d31" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0"/>
   <project name="LineageOS/android_packages_screensavers_PhotoTable" path="packages/screensavers/PhotoTable" revision="f3451a4cc5403f9b6f66d4864c21c19676704932" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk-fs"/>
   <project name="LineageOS/android_packages_services_BuiltInPrintService" path="packages/services/BuiltInPrintService" revision="c4c105b6415afa5b95936cd274bc83ac8e2866d8" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk-cw-fs,pdk-fs"/>
   <project name="LineageOS/android_packages_services_Car" path="packages/services/Car" revision="fb30106ac434f098942e019b5365456929a85430" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk-cw-fs,pdk-fs"/>
@@ -297,8 +298,8 @@
   <project name="LineageOS/android_trusty_user_base" path="trusty/user/base" revision="058cbb7314268dd01c13263affc593ed87426b04" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="pdk,trusty"/>
   <project name="LineageOS/android_vendor_apn" path="vendor/apn" revision="16739dfd610941024ae38495315cecd4f8e88a54" upstream="main" dest-branch="main"/>
   <project name="LineageOS/android_vendor_codeaurora_telephony" path="vendor/codeaurora/telephony" revision="d7cc05840b4ff02790742a8e71196479a2bdf671" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0" groups="qcom,qssi"/>
-  <project name="LineageOS/android_vendor_crowdin" path="vendor/crowdin" revision="5bbdecc2fdf7977ac8ccebb8c10358c55acd21b3" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0"/>
-  <project name="LineageOS/android_vendor_lineage" path="vendor/lineage" revision="4c5fba151106107e7c34f9f58192a844459ee3a8" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0"/>
+  <project name="LineageOS/android_vendor_crowdin" path="vendor/crowdin" revision="8047e3567c5efbccc465a1652feb8611b785247a" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0"/>
+  <project name="LineageOS/android_vendor_lineage" path="vendor/lineage" revision="39b0e18717003d60942340aa9de88c89c1103424" upstream="refs/heads/lineage-24.0" dest-branch="refs/heads/lineage-24.0"/>
   <project name="LineageOS/android_vendor_qcom_opensource_agm" path="hardware/qcom-caf/sm8450/audio/agm" revision="f8ca52ac188086dc97081903855b0136c9a5f73a" upstream="lineage-24.0-caf-sm8450" dest-branch="lineage-24.0-caf-sm8450" groups="qcom,waipio-vendor"/>
   <project name="LineageOS/android_vendor_qcom_opensource_agm" path="hardware/qcom-caf/sm8450-6.6/audio/agm" revision="3c062c0f3759d54fb8b98339e237604311ec79ed" upstream="lineage-24.0-caf-sm8450-6.6" dest-branch="lineage-24.0-caf-sm8450-6.6" groups="qcom,waipio-6.6-vendor"/>
   <project name="LineageOS/android_vendor_qcom_opensource_agm" path="hardware/qcom-caf/sm8550/audio/agm" revision="22fc43ef509c84b66e06e66122c81bd35d528a0f" upstream="lineage-24.0-caf-sm8550" dest-branch="lineage-24.0-caf-sm8550" groups="kailua-audio,qcom"/>
@@ -362,10 +363,10 @@
   <project name="LineageOS/charter" path="lineage/charter" revision="c1d68396a32eca92abfc0d12e5cb4bdd8ba18394" upstream="main" dest-branch="main" groups="infra"/>
   <project name="LineageOS/cm_crowdin" path="lineage/crowdin" revision="d74f5fde092df1f2bf4be745292cb21019a7602e" upstream="main" dest-branch="main" groups="infra" remote="github"/>
   <project name="LineageOS/contributors-cloud-generator" path="lineage/contributors-cloud-generator" revision="68b3aa8a899337047ef18b22baa91dea54d9bb18" upstream="main" dest-branch="main" groups="tools"/>
-  <project name="LineageOS/hudson" path="lineage/hudson" revision="bd1ae9ec898e8e86e44b3adaa3035e6cb981f3d7" upstream="main" dest-branch="main" groups="infra" remote="github"/>
-  <project name="LineageOS/lineage_wiki" path="lineage/wiki" revision="71a07a9714aa769138f48cd6c77c5727189ad35d" upstream="main" dest-branch="main" groups="infra"/>
-  <project name="LineageOS/mirror" path="lineage/mirror" revision="3ae7463e84ac34658475937df8c598cdbeaf1bb1" upstream="main" dest-branch="main" groups="infra"/>
-  <project name="LineageOS/scripts" path="lineage/scripts" revision="573584b0ad8d915251c836873996bfccf51acd9a" upstream="main" dest-branch="main" groups="tools"/>
+  <project name="LineageOS/hudson" path="lineage/hudson" revision="b3ea1d2508fc04f377ce78e5af97a38a6adc5162" upstream="main" dest-branch="main" groups="infra" remote="github"/>
+  <project name="LineageOS/lineage_wiki" path="lineage/wiki" revision="775eeeee242eeb1c71c4ee44ba545dbbb5546a74" upstream="main" dest-branch="main" groups="infra"/>
+  <project name="LineageOS/mirror" path="lineage/mirror" revision="eb30f91a64bebb09fc4fa74d5ac15a3e1a1f8470" upstream="main" dest-branch="main" groups="infra"/>
+  <project name="LineageOS/scripts" path="lineage/scripts" revision="ea2b65528d36900b4d9b84c82deab40245084b2a" upstream="main" dest-branch="main" groups="tools"/>
   <project name="LineageOS/www" path="lineage/website" revision="078b6689a3ce6c41423a8fa60379aa1283850233" upstream="main" dest-branch="main" groups="infra"/>
   <project name="device/common" remote="aosp" revision="9e48dd8859c3eb6b911bcc9d1ce48a4278bd03f5" upstream="refs/tags/android-17.0.0_r1" dest-branch="refs/tags/android-17.0.0_r1" groups="pdk,pdk-cw-fs"/>
   <project name="device/generic/arm64" remote="aosp" revision="71380158d818de918338e34a9cb72316fe3cfa4e" upstream="refs/tags/android-17.0.0_r1" dest-branch="refs/tags/android-17.0.0_r1" groups="pdk"/>
@@ -1288,7 +1289,7 @@
   <project name="platform/tools/tradefederation/prebuilts" path="tools/tradefederation/prebuilts" remote="aosp" revision="cff1e97158caa95de4919a38abf6f3ac10409f37" upstream="refs/tags/android-17.0.0_r1" dest-branch="refs/tags/android-17.0.0_r1" groups="pdk,tradefed" clone-depth="1"/>
   <project name="platform/tools/treble" path="tools/treble" remote="aosp" revision="07f855c5b283a77b04617322aea8990d9d3cdf52" upstream="refs/tags/android-17.0.0_r1" dest-branch="refs/tags/android-17.0.0_r1" groups="pdk,tools"/>
   <project name="platform/tools/trebuchet" path="tools/trebuchet" remote="aosp" revision="fb475730e55c847362a51b1978b16a633267deb9" upstream="refs/tags/android-17.0.0_r1" dest-branch="refs/tags/android-17.0.0_r1" groups="cts,pdk,pdk-cw-fs,pdk-fs,tools"/>
-  <project name="proprietary_vendor_amlogic_g12-common" path="vendor/amlogic/g12-common" remote="muppets" revision="d89b4ecf705f9abd94790345af537d54e8d6e0cd" upstream="lineage-24.0" dest-branch="lineage-24.0" groups="local::m5"/>
+  <project name="proprietary_vendor_amlogic_g12-common" path="vendor/amlogic/g12-common" remote="muppets" revision="66e8514ab7596a6ec383a0ace934c8826f86e636" upstream="lineage-24.0" dest-branch="lineage-24.0" groups="local::m5"/>
   <project name="proprietary_vendor_bananapi_m5" path="vendor/bananapi/m5" remote="muppets" revision="5370c7b356c2e0b157053e7551d0a5c8c9bb3d74" upstream="lineage-24.0" dest-branch="lineage-24.0" groups="local::m5"/>
   <project name="termoneplus" path="packages/apps/TermOnePlus" remote="termoneplus" revision="03d3c828f024d2503c54b34b1f5a4226578bcabf" groups="local::m5"/>
   <project name="toolchain/pgo-profiles" remote="aosp" revision="44bae3346df2d8657cde54a5ee069067d607e689" upstream="refs/tags/android-17.0.0_r1" dest-branch="refs/tags/android-17.0.0_r1" groups="pdk" clone-depth="1"/>
