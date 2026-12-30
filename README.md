@@ -19,5 +19,5 @@ Banana Pi M5 基于 LineageOS 24.0 的补丁集项目，并提供对应的构建
 
 - [`docs/PARTITIONS.md`](docs/PARTITIONS.md)：分区布局及重新规划分区大小说明。
 - [`docs/SOURCE-ARCHIVE.md`](docs/SOURCE-ARCHIVE.md)：源码包分片、校验与合并操作说明。
-- [`docs/MIRRORS.md`](docs/MIRRORS.md)：源码镜像地址配置及失效后的修改方法。
+- [`docs/MIRRORS.md`](docs/MIRRORS.md)：源码镜像地址配置。
 

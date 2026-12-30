@@ -22,6 +22,8 @@
 
 ## 安装依赖
 
+> 以反斜杠 `\` 结尾的命令为续行，复制时请一直复制到不以反斜杠结尾的那一行（含该行）为止，再粘贴执行。
+
 ```bash
 sudo apt-get update
 
@@ -44,7 +46,7 @@ sudo apt-get install -y \
 
 **以下命令都在同一个 shell 中执行；新开终端需要在此处重新执行。**
 
-执行命令中所有以 `/path/to/` 开头的路径均为示例占位路径，请自行替换为实际指定路径。
+> 执行命令中所有以 `/path/to/` 开头的路径均为示例占位路径，请自行替换为实际指定路径。
 
 ```bash
 # 按本项目实际路径修改
@@ -56,7 +58,7 @@ export LINEAGE_ROOT="/path/to/lineage"
 export TARGET_BOOTDEVICE=sdcard
 # 本次构建的源码快照（同步新快照时更新下面三行）
 export SNAPSHOT=20261228
-export MANIFEST_REV=0b2e38d354f1f93c0bde7cbb4e42e02ef4ebde79
+export MANIFEST_REV=9854c8bf32faedb2f23c3976601f75213a753597
 # 源码快照同步时间（离线源码包无 .git，供 Kleaf/Bazel 与 U-Boot 构建读取时间戳）
 export SOURCE_DATE_EPOCH=1798462733
 ```
@@ -74,11 +76,11 @@ ccache -M 40G
 ccache -o compression=true
 ```
 
-ccache 用于保存编译缓存，以便重试时节省时间。失败后重试时不要删除 `out/` 或切换这些变量，直接修正错误并重跑未完成的步骤即可复用缓存。
+> ccache 用于保存编译缓存，以便重试时节省时间。失败后重试时不要删除 `out/` 或切换这些变量，直接修正错误并重跑未完成的步骤即可复用缓存。
 
 ## 获取源代码
 
-以下两种方式任选其一，最终都得到干净的源码树。
+以下两种方式任选其一，最终都得到干净的源码树。**由于方式一更容易受网络环境干扰甚至静默中断，因此更推荐使用方式二。**
 
 ### 方式一：`repo init`（联网）
 
@@ -112,17 +114,19 @@ repo init \
 repo sync -c -j4 --no-clone-bundle
 ```
 
-如果 `repo sync` 中途失败，直接重新执行同一条命令即可，通常重试几次就能完成。它会继续同步尚未完成的项目，已经同步好的项目不会重新下载，**不要删除 `$LINEAGE_ROOT` 或 `.repo/`。**如果多次重试仍卡在同一个项目或持续报网络错误，可以降低并发数（例如把 `-j4` 改为 `-j2` 或 `-j1`）后再试。
+根据网络环境的不同，同步所需时间可能需要数十分钟甚至一两小时不等。
 
-源码拉取使用的镜像地址及失效后的修改方法见[镜像配置](MIRRORS.md)。
+> 如果 `repo sync` 中途失败，直接重新执行同一条命令即可，通常重试几次就能完成。它会继续同步尚未完成的项目，已经同步好的项目不会重新下载，**不要删除 `$LINEAGE_ROOT` 或 `.repo/`。** 如果多次重试仍卡在同一个项目或持续报网络错误，可以降低并发数（例如把 `-j4` 改为 `-j2` 或 `-j1`）后再试。
 
-开发者笔记：源码同步完成后、应用补丁或开始构建前，在此处备份源码树：
+源码拉取使用的镜像地址见[镜像配置](MIRRORS.md)。
 
-```bash
-bash "$PROJECT_ROOT/scripts/pack/make_source_archive.sh"
-```
-
-在 `$PROJECT_ROOT` 下生成 `lineage-24.0-source-$SNAPSHOT.tar.xz`。
+> 开发者笔记：源码同步完成后、应用补丁或开始构建前，在此处备份源码树：
+>
+> ```bash
+> bash "$PROJECT_ROOT/scripts/pack/make_source_archive.sh"
+> ```
+>
+> 在 `$PROJECT_ROOT` 下生成 `lineage-24.0-source-$SNAPSHOT.tar.xz`。
 
 ### 方式二：离线源码包（断网）
 
@@ -141,7 +145,7 @@ python3 "$PROJECT_ROOT/scripts/pack/merge_file.py" \
 ```bash
 mkdir -p "$(dirname "$LINEAGE_ROOT")"
 tar -xJf "$PROJECT_ROOT/lineage-24.0-source-$SNAPSHOT.tar.xz" -C "$(dirname "$LINEAGE_ROOT")"
-mv -T "$(dirname "$LINEAGE_ROOT")/lineage-24.0-source-$SNAPSHOT" "$LINEAGE_ROOT"
+mv -T "$(dirname "$LINEAGE_ROOT")/lineage-24.0-source-$SNAPSHOT" "${LINEAGE_ROOT%/}"
 ```
 
 ### 提权自身脚本并应用补丁（在完成获取源代码两种方式其一之后执行）
